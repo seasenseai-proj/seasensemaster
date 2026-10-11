@@ -203,6 +203,47 @@
             padding-top: 10px;
         }
 
+        /* Updated Intelligence Grid for Report */
+        .intelligence-grid {
+            display: grid;
+            grid-template-cols: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .i-card {
+            background: white;
+            border: 1px solid var(--slate-200);
+            border-radius: 24px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .i-icon {
+            width: 35px;
+            height: 35px;
+            border-radius: 10px;
+            background: var(--slate-100);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .i-label {
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--slate-400);
+            text-transform: uppercase;
+        }
+
+        .i-value {
+            font-size: 20px;
+            font-weight: 900;
+            color: var(--slate-900);
+        }
+
         @media print {
             .page { box-shadow: none; margin: 0; }
         }
@@ -238,23 +279,26 @@
             </ul>
         </div>
 
-        <h3>Fleet Master</h3>
-        <p>The central registry for all maritime assets, showing real-time snapshots of Speed, Fuel Level, Heading, and Engine Status.</p>
-
         <div class="section-title"><span>02</span> Marine Intelligence</div>
         <p>A predictive safety dashboard powered by real-time oceanographic data.</p>
         
-        <h3>Risk Level Criteria</h3>
-        <div class="threshold-grid">
-            <div class="threshold-item danger">DANGEROUS<br><small>Waves > 2.0m</small></div>
-            <div class="threshold-item moderate">MODERATE<br><small>Waves > 1.0m</small></div>
-            <div class="threshold-item safe">SAFE<br><small>Standard</small></div>
+        <h3>UI Structure: Live Conditions</h3>
+        <div class="intelligence-grid">
+            <div class="i-card"><div class="i-icon">🌊</div><div class="i-label">Wave Height</div><div class="i-value">0.78m</div></div>
+            <div class="i-card"><div class="i-icon">💨</div><div class="i-label">Wind Wave</div><div class="i-value">0.16m</div></div>
+            <div class="i-card"><div class="i-icon">🚩</div><div class="i-label">Wind Speed</div><div class="i-value">8 km/h</div></div>
+            <div class="i-card"><div class="i-icon">🧭</div><div class="i-label">Current Speed</div><div class="i-value">0.10kn</div></div>
+            <div class="i-card"><div class="i-icon">🌡️</div><div class="i-label">Air/Sea Temp</div><div class="i-value">27.1°C</div></div>
+            <div class="i-card"><div class="i-icon">💧</div><div class="i-label">Tide Level</div><div class="i-value">-0.22m</div></div>
         </div>
 
-        <div class="logic-card">
-            <span class="logic-title">Mathematical Algorithms</span>
-            <p><strong>Condition Score:</strong> 100 - (WaveHeight × 25) - (CurrentSpeed × 15)</p>
-            <p><strong>Sailing Window:</strong> Scans 24-hour forecast for contiguous hours where waves < 1.5m.</p>
+        <div class="logic-card" style="margin-top: 30px;">
+            <span class="logic-title">Risk Level Criteria</span>
+            <div class="threshold-grid">
+                <div class="threshold-item danger">DANGEROUS<br><small>Waves > 2.0m</small></div>
+                <div class="threshold-item moderate">MODERATE<br><small>Waves > 1.0m</small></div>
+                <div class="threshold-item safe">SAFE<br><small>Standard</small></div>
+            </div>
         </div>
 
         <div class="footer">
@@ -286,12 +330,7 @@
 
         <div class="layman-box">
             <div class="layman-title">📡 Real-Time Updates</div>
-            <p>The system uses "WebSockets," which is like a <strong>permanent open phone call</strong> between the boat and your screen. Icons move the second the boat moves.</p>
-        </div>
-
-        <div class="layman-box">
-            <div class="layman-title">📏 Accurate Distance</div>
-            <p>Since the Earth is round, we use the "Haversine Formula" to measure travel distance perfectly, <strong>accounting for the curvature of the planet</strong>.</p>
+            <p>The system uses "WebSockets," which is like a <strong>permanent open phone call</strong> between the boat and your screen.</p>
         </div>
 
         <div class="footer">

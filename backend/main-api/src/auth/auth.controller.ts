@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UnauthorizedException, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Body, UnauthorizedException, ForbiddenException, HttpCode, HttpStatus } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
 @Controller('auth')
@@ -7,7 +7,9 @@ export class AuthController {
 
     @Post('signup')
     async signup(@Body() signUpDto: any) {
-        return this.authService.signup(signUpDto);
+        throw new ForbiddenException(
+            'Public registration is disabled. Please contact your system administrator to obtain an account.',
+        );
     }
 
     @Post('verify-email')

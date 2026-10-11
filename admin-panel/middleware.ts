@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 export function middleware(request: NextRequest) {
     const token = request.cookies.get('seasense_auth_token')?.value;
 
-    const publicRoutes = ['/login', '/register', '/verify', '/forgot-password', '/reset-password'];
+    const publicRoutes = ['/login', '/register', '/verify', '/forgot-password', '/reset-password', '/crew'];
     const isAuthPage = publicRoutes.some(route => request.nextUrl.pathname.startsWith(route));
 
     // If trying to access login/register but already authenticated

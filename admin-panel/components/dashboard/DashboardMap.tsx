@@ -12,7 +12,7 @@ export default function DashboardMap() {
 
     // Read live positions from the store
     const livePositions = useVesselStore((state) => state.livePositions);
-    const liveTrails = useVesselStore((state) => state.liveTrails);
+
 
     useEffect(() => {
         if (map.current || !mapContainer.current) return; // Initialize map only once
@@ -35,21 +35,35 @@ export default function DashboardMap() {
         });
 
         map.current.on('load', () => {
-            if (map.current) {
-                map.current.addSource('vessel-trails', {
+            if (!map.current) return;
+
+            // Initialize Trail Source & Layer
+            if (!map.current.getSource('vessel-trail-source')) {
+                map.current.addSource('vessel-trail-source', {
                     type: 'geojson',
-                    data: { type: 'FeatureCollection', features: [] }
+                    data: {
+                        type: 'Feature',
+                        properties: {},
+                        geometry: {
+                            type: 'LineString',
+                            coordinates: []
+                        }
+                    }
                 });
 
                 map.current.addLayer({
-                    id: 'vessel-trails-line',
+                    id: 'vessel-trail-line',
                     type: 'line',
-                    source: 'vessel-trails',
-                    layout: { 'line-join': 'round', 'line-cap': 'round' },
+                    source: 'vessel-trail-source',
+                    layout: {
+                        'line-join': 'round',
+                        'line-cap': 'round'
+                    },
                     paint: {
-                        'line-color': '#06b6d4', // Vivid neon cyan
-                        'line-width': 8,         // Heavy prominent path stroke
-                        'line-opacity': 0.9,
+                        'line-color': '#0284c7',
+                        'line-width': 4,
+                        'line-opacity': 0.85,
+                        'line-dasharray': [1.5, 1.5]
                     }
                 });
             }
@@ -64,32 +78,95 @@ export default function DashboardMap() {
         };
     }, []);
 
-    // Effect to structurally update GeoJSON historical path wake trails on map
+    // SOS Marker and Breadcrumb Trail Poller
+    const sosMarkerRef = useRef<maptilersdk.Marker | null>(null);
+
     useEffect(() => {
-        if (!map.current || !map.current.isStyleLoaded()) return;
-        const source = map.current.getSource('vessel-trails') as maptilersdk.GeoJSONSource;
-        if (!source) return;
+        const updateTrailAndSos = async () => {
+            if (!map.current) return;
 
-        const features = Object.entries(liveTrails).map(([vesselId, trail]) => ({
-            type: 'Feature' as const,
-            properties: { vesselId },
-            geometry: {
-                type: 'LineString' as const,
-                coordinates: trail.map(p => [
-                    p.location?.lng ?? p.longitude ?? 0,
-                    p.location?.lat ?? p.latitude ?? 0
-                ])
+            try {
+                // 1. Fetch Breadcrumb Trail
+                const trailRes = await fetch('http://localhost:3000/api/gps/trail', { cache: 'no-store' });
+                if (trailRes.ok) {
+                    const trailData = await trailRes.json();
+                    if (trailData.trail && trailData.trail.length > 1) {
+                        const coordinates = trailData.trail.map((p: any) => [p.lng, p.lat]);
+                        const source = map.current.getSource('vessel-trail-source') as maptilersdk.GeoJSONSource;
+                        if (source) {
+                            source.setData({
+                                type: 'Feature',
+                                properties: {},
+                                geometry: {
+                                    type: 'LineString',
+                                    coordinates
+                                }
+                            });
+                        }
+                    }
+                }
+
+                // 2. Fetch SOS Alerts
+                const sosRes = await fetch('http://localhost:3000/api/gps/sos', { cache: 'no-store' });
+                if (sosRes.ok) {
+                    const sosData = await sosRes.json();
+                    const activeAlert = sosData.alerts?.find((a: any) => !a.acknowledged) || sosData.alerts?.[0];
+
+                    if (activeAlert) {
+                        if (!sosMarkerRef.current) {
+                            const el = document.createElement('div');
+                            el.className = 'sos-beacon-marker z-50 cursor-pointer';
+                            el.innerHTML = `
+                                <div style="position: relative; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px;">
+                                    <span style="position: absolute; width: 100%; height: 100%; border-radius: 9999px; background: rgba(239, 68, 68, 0.6); animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;"></span>
+                                    <span style="position: relative; width: 32px; height: 32px; border-radius: 9999px; background: #dc2626; border: 2px solid #ffffff; color: #ffffff; font-weight: 900; font-size: 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);">
+                                        SOS
+                                    </span>
+                                </div>
+                            `;
+                            sosMarkerRef.current = new maptilersdk.Marker({ element: el })
+                                .setLngLat([activeAlert.longitude, activeAlert.latitude])
+                                .setPopup(
+                                    new maptilersdk.Popup({ offset: 25 }).setHTML(
+                                        `<div style="padding: 4px;">
+                                            <strong style="color: #dc2626; font-size: 13px;">🚨 CRITICAL SOS DISTRESS</strong><br/>
+                                            <b>${activeAlert.vessel_name}</b> (${activeAlert.vessel_id})<br/>
+                                            Souls on Board: ${activeAlert.crew_count}<br/>
+                                            Type: ${activeAlert.sos_type}<br/>
+                                            Speed: ${activeAlert.speed_knots} kts
+                                        </div>`
+                                    )
+                                )
+                                .addTo(map.current);
+                        } else {
+                            sosMarkerRef.current.setLngLat([activeAlert.longitude, activeAlert.latitude]);
+                        }
+                    } else if (sosMarkerRef.current) {
+                        sosMarkerRef.current.remove();
+                        sosMarkerRef.current = null;
+                    }
+                }
+            } catch (err) {
+                // Ignore transient network errors
             }
-        }));
+        };
 
-        source.setData({ type: 'FeatureCollection', features });
-    }, [liveTrails]);
+        const interval = setInterval(updateTrailAndSos, 3000);
+        updateTrailAndSos();
+        return () => clearInterval(interval);
+    }, []);
+
+
 
     // Effect to update makers when livePositions change
     useEffect(() => {
         if (!map.current) return;
 
-        Object.values(livePositions).forEach((vesselData) => {
+        // Filter for active vessels only
+        const activeVesselUpdates = Object.values(livePositions).filter(v => v.status?.toUpperCase() === 'ACTIVE');
+        const activeIds = new Set(activeVesselUpdates.map(v => v.vesselId));
+
+        activeVesselUpdates.forEach((vesselData) => {
             const { vesselId, location, status } = vesselData;
             
             const lat = location?.lat ?? vesselData.latitude;
@@ -97,36 +174,21 @@ export default function DashboardMap() {
             
             if (lat === undefined || lng === undefined) return;
             
-            const lastUpdated = new Date(vesselData.timestamp || vesselData.lastSeen || Date.now());
-            const timeDiff = (Date.now() - lastUpdated.getTime()) / 1000 / 60; // in minutes
-            const isOffline = timeDiff > 5 || status?.toUpperCase() === 'OFFLINE';
-            let displayStatus = status || 'UNKNOWN';
-            
-            if (isOffline) {
-                displayStatus = 'OFFLINE';
-            } else if (vesselData.speed === 0 || vesselData.speed <= 2) {
-                displayStatus = 'IDLE';
-            } else if (vesselData.speed > 2) {
-                displayStatus = 'MOVING';
-            }
-
-            const imgFilterClass = isOffline ? 'grayscale opacity-60' : 'opacity-95 hover:opacity-100 transition-opacity';
+            const displayStatus = 'ACTIVE';
+            const imgFilterClass = 'opacity-95 hover:opacity-100 transition-opacity';
 
             if (markersRef.current[vesselId]) {
                 const marker = markersRef.current[vesselId];
                 marker.setLngLat([lng, lat]);
                 
-                // Update rotation smoothly for all 3D boats
+                // Update rotation and scale smoothly for all 3D boats
                 const el = marker.getElement();
                 const svgWrapper = el.querySelector('.boat-wrapper') as HTMLElement;
                 if (svgWrapper) {
-                    svgWrapper.style.transform = `rotate(${vesselData.heading}deg)`;
-                }
-
-                // Update grayscale
-                const imgEl = el.querySelector('img');
-                if (imgEl) {
-                    imgEl.className = `w-full h-full object-contain ${imgFilterClass}`;
+                    const currentZoom = map.current?.getZoom() || 11;
+                    const scale = Math.max(0.3, Math.min(2.0, currentZoom / 11));
+                    svgWrapper.setAttribute('data-heading', String(vesselData.heading));
+                    svgWrapper.style.transform = `scale(${scale}) rotate(${vesselData.heading}deg)`;
                 }
 
                 // Update popup
@@ -143,9 +205,13 @@ export default function DashboardMap() {
                 el.style.height = '72px';
                 el.style.position = 'relative';
 
+                const currentZoom = map.current?.getZoom() || 11;
+                const scale = Math.max(0.3, Math.min(2.0, currentZoom / 11));
+
                 // The new 3D icon naturally points true-north
+                // Increased transition duration to 5s for perfectly smooth continuous movement
                 el.innerHTML = `
-                    <div class="boat-wrapper w-full h-full transition-transform duration-[1000ms] ease-linear" style="transform: rotate(${vesselData.heading}deg)">
+                    <div class="boat-wrapper w-full h-full" data-heading="${vesselData.heading}" style="transition: transform 5s linear; transform: scale(${scale}) rotate(${vesselData.heading}deg)">
                         <div class="relative w-full h-full">
                             <img src="/boat-marker.png" alt="3D Boat" class="w-full h-full object-contain ${imgFilterClass}" />
                         </div>
@@ -169,15 +235,60 @@ export default function DashboardMap() {
 
         });
 
-        // Clean up stale markers
+        // Clean up markers for vessels that are no longer active
         Object.keys(markersRef.current).forEach((vesselId) => {
-            if (!livePositions[vesselId]) {
+            if (!activeIds.has(vesselId)) {
                 markersRef.current[vesselId].remove();
                 delete markersRef.current[vesselId];
             }
         });
 
     }, [livePositions]);
+
+    // Handle map movement to prevent marker drifting during pan/zoom
+    useEffect(() => {
+        if (!map.current) return;
+
+        const handleMoveStart = () => {
+            Object.values(markersRef.current).forEach(marker => {
+                const el = marker.getElement();
+                el.style.transition = 'none';
+                const wrapper = el.querySelector('.boat-wrapper') as HTMLElement;
+                if (wrapper) wrapper.style.transition = 'none';
+            });
+        };
+
+        const handleMoveEnd = () => {
+            const currentZoom = map.current?.getZoom() || 11;
+            const scale = Math.max(0.3, Math.min(2.0, currentZoom / 11)); // Scale between 0.3x and 2x
+
+            Object.values(markersRef.current).forEach(marker => {
+                const el = marker.getElement();
+                el.style.transition = 'all 5s linear';
+                const wrapper = el.querySelector('.boat-wrapper') as HTMLElement;
+                if (wrapper) {
+                    wrapper.style.transition = 'transform 5s linear';
+                    // Apply current scale to the existing rotation
+                    const heading = wrapper.getAttribute('data-heading') || '0';
+                    wrapper.style.transform = `scale(${scale}) rotate(${heading}deg)`;
+                }
+            });
+        };
+
+        map.current.on('movestart', handleMoveStart);
+        map.current.on('moveend', handleMoveEnd);
+        map.current.on('zoomstart', handleMoveStart);
+        map.current.on('zoomend', handleMoveEnd);
+
+        return () => {
+            if (map.current) {
+                map.current.off('movestart', handleMoveStart);
+                map.current.off('moveend', handleMoveEnd);
+                map.current.off('zoomstart', handleMoveStart);
+                map.current.off('zoomend', handleMoveEnd);
+            }
+        };
+    }, []);
 
     return (
         <div ref={mapContainer} className="absolute inset-0 w-full h-full" />

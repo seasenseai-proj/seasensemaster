@@ -8,10 +8,16 @@ build/
 
 # Environment
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+*.env*
+!*.env.example
+
+# Backups and Dumps
+*.bak
+*.sql
+*backup*
+test_results.xml
+test_results.json
 
 # IDE
 .vscode/

@@ -134,11 +134,12 @@ export default function LoginPage() {
             </form>
 
             <div className="mt-8 pt-6 border-t border-slate-100 text-center">
-                <p className="text-slate-500 text-sm">
-                    Don't have an account?{' '}
-                    <Link href="/register" className="text-indigo-600 font-medium hover:text-indigo-700 hover:underline underline-offset-4">
-                        Register here
-                    </Link>
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>Secured Enterprise Access</span>
+                </div>
+                <p className="text-slate-400 text-xs mt-2">
+                    Public signups are disabled. Contact your system administrator for credentials.
                 </p>
             </div>
         </div>

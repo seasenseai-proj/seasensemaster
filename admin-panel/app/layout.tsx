@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { NavigationSidebar } from "../components/layout/NavigationSidebar";
 
 import { TopNavigationBar } from "../components/layout/TopNavigationBar";
+import EmergencySosCommandCenter from "../components/emergency/EmergencySosCommandCenter";
 
 const roboto = Roboto({
   weight: ['300', '400', '500', '700'],
@@ -39,8 +40,8 @@ export default function RootLayout({
     setIsMobileSidebarOpen(false);
   }, [pathname]);
 
-  const publicRoutes = ['/login', '/register', '/verify', '/forgot-password', '/reset-password'];
-  const isAuthPage = publicRoutes.some(route => pathname?.startsWith(route));
+  const publicRoutes = ['/login', '/register', '/verify', '/forgot-password', '/reset-password', '/crew'];
+  const isStandalonePage = publicRoutes.some(route => pathname?.startsWith(route));
 
   // Prevent flash of unstyled content
   if (!mounted) {
@@ -55,7 +56,7 @@ export default function RootLayout({
     <html lang="en" className="light">
       <body className={`${roboto.variable} ${montserrat.variable} antialiased font-roboto bg-[#f4f6fb] text-slate-800`}>
         <QueryClientProvider client={queryClient}>
-          {isAuthPage ? (
+          {isStandalonePage ? (
             <main className="w-full min-h-screen overflow-y-auto">
                 {children}
             </main>
@@ -66,6 +67,7 @@ export default function RootLayout({
                   onCloseMobile={() => setIsMobileSidebarOpen(false)}
                 />
                 <div className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#fafbfc]">
+                    <EmergencySosCommandCenter />
                     <TopNavigationBar onMenuClick={() => setIsMobileSidebarOpen(prev => !prev)} />
                     <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
                         {children}

@@ -1,0 +1,396 @@
+﻿{
+    "F1_Auth_RBAC":  [
+                         {
+                             "Id":  "TC-F1-01",
+                             "Title":  "Public Self-Registration Lockout",
+                             "Type":  "Backend",
+                             "Target":  "http://localhost:3005/auth/signup",
+                             "Status":  "PASS",
+                             "Actual":  "403 Forbidden",
+                             "Details":  "Public signup strictly disabled",
+                             "Timestamp":  "2026-10-11 10:43:15"
+                         },
+                         {
+                             "Id":  "TC-F1-02",
+                             "Title":  "Superadmin Authentication \u0026 JWT",
+                             "Type":  "Backend",
+                             "Target":  "http://localhost:3005/auth/login",
+                             "Status":  "PASS",
+                             "Actual":  "200 OK (JWT issued)",
+                             "Details":  "Role verified: SUPERADMIN",
+                             "Timestamp":  "2026-10-11 10:43:15"
+                         },
+                         {
+                             "Id":  "TC-F1-03",
+                             "Title":  "Roles Directory Query",
+                             "Type":  "Backend",
+                             "Target":  "http://localhost:3005/users/roles",
+                             "Status":  "PASS",
+                             "Actual":  "7 Roles Found",
+                             "Details":  "SUPERADMIN, FLEET_MANAGER, DISPATCHER, CAPTAIN, VIEWER verified",
+                             "Timestamp":  "2026-10-11 10:43:15"
+                         },
+                         {
+                             "Id":  "TC-F1-04",
+                             "Title":  "User Directory Query (Sanitized)",
+                             "Type":  "Backend",
+                             "Target":  "http://localhost:3005/users",
+                             "Status":  "PASS",
+                             "Actual":  "2 Users (0 Password Leaks)",
+                             "Details":  "User hashes properly omitted",
+                             "Timestamp":  "2026-10-11 10:43:15"
+                         },
+                         {
+                             "Id":  "TC-F1-05",
+                             "Title":  "Provision User with Role",
+                             "Type":  "Backend",
+                             "Target":  "http://localhost:3005/users",
+                             "Status":  "PASS",
+                             "Actual":  "Created User with DISPATCHER Role",
+                             "Details":  "ID: 7b3a7708-c60d-49e7-9836-82b485cd8d5f",
+                             "Timestamp":  "2026-10-11 10:43:15"
+                         },
+                         {
+                             "Id":  "TC-F1-06",
+                             "Title":  "Frontend Login Portal Page",
+                             "Type":  "Frontend",
+                             "Target":  "http://localhost:3001/login",
+                             "Status":  "PASS",
+                             "Actual":  "200 OK (Rendered)",
+                             "Details":  "Enterprise login page verified",
+                             "Timestamp":  "2026-10-11 10:43:16"
+                         },
+                         {
+                             "Id":  "TC-F1-07",
+                             "Title":  "Frontend Settings \u0026 Roles View",
+                             "Type":  "Frontend",
+                             "Target":  "http://localhost:3001/settings",
+                             "Status":  "PASS",
+                             "Actual":  "200 OK (Rendered)",
+                             "Details":  "Settings \u0026 User Role Management view available",
+                             "Timestamp":  "2026-10-11 10:43:16"
+                         }
+                     ],
+    "F2_Fleet_Registry":  [
+                              {
+                                  "Id":  "TC-F2-01",
+                                  "Title":  "Fleet Vessel Registry Query",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/vessels",
+                                  "Status":  "PASS",
+                                  "Actual":  "1 Vessels Registered",
+                                  "Details":  "Primary vessel Shaheen (MMSI: 235067890) online",
+                                  "Timestamp":  "2026-10-11 10:43:16"
+                              },
+                              {
+                                  "Id":  "TC-F2-02",
+                                  "Title":  "Register New Maritime Vessel",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/vessels",
+                                  "Status":  "PASS",
+                                  "Actual":  "201 Created (ID: 3bbd1fcd-02c1-4d9d-ba0b-e05f1dfd6667)",
+                                  "Details":  "Vessel successfully registered with PostGIS schema",
+                                  "Timestamp":  "2026-10-11 10:43:16"
+                              },
+                              {
+                                  "Id":  "TC-F2-03",
+                                  "Title":  "Query Single Vessel Details",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/vessels/:id",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Found)",
+                                  "Details":  "Name: SeaSense Sentinel Beta, Status: ACTIVE",
+                                  "Timestamp":  "2026-10-11 10:43:16"
+                              },
+                              {
+                                  "Id":  "TC-F2-04",
+                                  "Title":  "Update Vessel Specifications",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/vessels/:id",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Updated)",
+                                  "Details":  "Home Port updated to Kemari Port, Karachi",
+                                  "Timestamp":  "2026-10-11 10:43:16"
+                              },
+                              {
+                                  "Id":  "TC-F2-05",
+                                  "Title":  "Delete Vessel Asset",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/vessels/:id",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Deleted)",
+                                  "Details":  "Cleaned up test asset successfully",
+                                  "Timestamp":  "2026-10-11 10:43:16"
+                              },
+                              {
+                                  "Id":  "TC-F2-06",
+                                  "Title":  "Frontend Fleet Registry View",
+                                  "Type":  "Frontend",
+                                  "Target":  "http://localhost:3001/fleet",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Rendered)",
+                                  "Details":  "Fleet management grid and vessel cards rendered",
+                                  "Timestamp":  "2026-10-11 10:43:16"
+                              }
+                          ],
+    "F3_Live_Radar_GPS":  [
+                              {
+                                  "Id":  "TC-F3-01",
+                                  "Title":  "GPS Ingestion Service Health",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3000/api/gps",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Telemetry Listener Active)",
+                                  "Details":  "Hardware ingestion server listening on port 3000",
+                                  "Timestamp":  "2026-10-11 10:43:17"
+                              },
+                              {
+                                  "Id":  "TC-F3-02",
+                                  "Title":  "Ingest Live Hardware GPS Packet",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3000/api/gps",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Ingested at index 2)",
+                                  "Details":  "Sub-second coordinates recorded",
+                                  "Timestamp":  "2026-10-11 10:43:17"
+                              },
+                              {
+                                  "Id":  "TC-F3-03",
+                                  "Title":  "Verify Ingested Telemetry Storage",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3000/api/gps",
+                                  "Status":  "PASS",
+                                  "Actual":  "Stored (Lat: 24.8143, Lon: 66.9806)",
+                                  "Details":  "Speed: 18.5 km/h, Satellites: 12",
+                                  "Timestamp":  "2026-10-11 10:43:17"
+                              },
+                              {
+                                  "Id":  "TC-F3-04",
+                                  "Title":  "Frontend Command Center Radar View",
+                                  "Type":  "Frontend",
+                                  "Target":  "http://localhost:3001/",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Rendered)",
+                                  "Details":  "Command center mission control loaded",
+                                  "Timestamp":  "2026-10-11 10:43:17"
+                              },
+                              {
+                                  "Id":  "TC-F3-05",
+                                  "Title":  "Frontend Live Map Realtime View",
+                                  "Type":  "Frontend",
+                                  "Target":  "http://localhost:3001/map/realtime",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Rendered)",
+                                  "Details":  "MapTiler vector rendering screen initialized",
+                                  "Timestamp":  "2026-10-11 10:43:17"
+                              },
+                              {
+                                  "Id":  "TC-F3-06",
+                                  "Title":  "Frontend Track Path View",
+                                  "Type":  "Frontend",
+                                  "Target":  "http://localhost:3001/track",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Rendered)",
+                                  "Details":  "Live breadcrumb trailing path tracking active",
+                                  "Timestamp":  "2026-10-11 10:43:17"
+                              }
+                          ],
+    "F4_Marine_Weather":  [
+                              {
+                                  "Id":  "TC-F4-01",
+                                  "Title":  "Live Open-Meteo Ocean API Pipeline",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/weather/analytics",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Live Marine Telemetry)",
+                                  "Details":  "Wave Height: 1.04m, Air Temp: 30.6C",
+                                  "Timestamp":  "2026-10-11 10:43:17"
+                              },
+                              {
+                                  "Id":  "TC-F4-02",
+                                  "Title":  "Composite Sea Condition Score",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/weather/analytics",
+                                  "Status":  "PASS",
+                                  "Actual":  "Score: 73 / 100",
+                                  "Details":  "Calculated via formula: 100 - (Wave*25) - (Current*15)",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              },
+                              {
+                                  "Id":  "TC-F4-03",
+                                  "Title":  "Automated Risk Level Determination",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/weather/analytics",
+                                  "Status":  "PASS",
+                                  "Actual":  "Risk Level: Moderate",
+                                  "Details":  "Categorized based on wave height \u0026 ocean current speed",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              },
+                              {
+                                  "Id":  "TC-F4-04",
+                                  "Title":  "Safe Sailing Window Calculation",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/weather/analytics",
+                                  "Status":  "PASS",
+                                  "Actual":  "6 Safe Hours Computed",
+                                  "Details":  "Derived from hourly swell and wave forecasts",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              },
+                              {
+                                  "Id":  "TC-F4-05",
+                                  "Title":  "Tide Trend Forecasting",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/weather/analytics",
+                                  "Status":  "PASS",
+                                  "Actual":  "Tide Trend: Falling",
+                                  "Details":  "Level: 1.24m MSL",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              },
+                              {
+                                  "Id":  "TC-F4-06",
+                                  "Title":  "Frontend Marine Intelligence View",
+                                  "Type":  "Frontend",
+                                  "Target":  "http://localhost:3001/intelligence",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Rendered)",
+                                  "Details":  "Marine gauges, risk scoring, and weather charts loaded",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              }
+                          ],
+    "F5_Trip_Lifecycle":  [
+                              {
+                                  "Id":  "TC-F5-01",
+                                  "Title":  "Trip Registry Query",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/trips",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (2 Trips Recorded)",
+                                  "Details":  "Trip database schema verified",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              },
+                              {
+                                  "Id":  "TC-F5-02",
+                                  "Title":  "Vessel Trip Start Trigger",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/trips/:vesselId/start",
+                                  "Status":  "PASS",
+                                  "Actual":  "Trip Created (ID: 88bc7c7d-84f0-4494-b253-336fef43677b)",
+                                  "Details":  "Vessel transition to ACTIVE verified",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              },
+                              {
+                                  "Id":  "TC-F5-03",
+                                  "Title":  "Trip History Query by Vessel",
+                                  "Type":  "Backend",
+                                  "Target":  "http://localhost:3005/trips/history/:vesselId",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (3 Historic Trips)",
+                                  "Details":  "Chronological voyage log queried",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              },
+                              {
+                                  "Id":  "TC-F5-04",
+                                  "Title":  "Frontend Trip History View",
+                                  "Type":  "Frontend",
+                                  "Target":  "http://localhost:3001/trips",
+                                  "Status":  "PASS",
+                                  "Actual":  "200 OK (Rendered)",
+                                  "Details":  "Voyage history table and playback viewer rendered",
+                                  "Timestamp":  "2026-10-11 10:43:18"
+                              }
+                          ],
+    "F6_Geofence_Alerts":  [
+                               {
+                                   "Id":  "TC-F6-01",
+                                   "Title":  "Alerts Feed Retrieval",
+                                   "Type":  "Backend",
+                                   "Target":  "http://localhost:3005/alerts",
+                                   "Status":  "PASS",
+                                   "Actual":  "200 OK (4 Alerts in Feed)",
+                                   "Details":  "PostGIS alert detection pipeline active",
+                                   "Timestamp":  "2026-10-11 10:43:19"
+                               },
+                               {
+                                   "Id":  "TC-F6-02",
+                                   "Title":  "Alerts KPI Metrics Pipeline",
+                                   "Type":  "Backend",
+                                   "Target":  "http://localhost:3005/alerts/kpis",
+                                   "Status":  "PASS",
+                                   "Actual":  "KPIs (System: 0, Geofence: 0)",
+                                   "Details":  "Severity breakdown verified",
+                                   "Timestamp":  "2026-10-11 10:43:19"
+                               },
+                               {
+                                   "Id":  "TC-F6-03",
+                                   "Title":  "Alerts Historical Trends",
+                                   "Type":  "Backend",
+                                   "Target":  "http://localhost:3005/alerts/trends",
+                                   "Status":  "PASS",
+                                   "Actual":  "200 OK (Trends Data Array)",
+                                   "Details":  "Incident frequency trends over time verified",
+                                   "Timestamp":  "2026-10-11 10:43:19"
+                               },
+                               {
+                                   "Id":  "TC-F6-04",
+                                   "Title":  "Mark All Alerts Read Action",
+                                   "Type":  "Backend",
+                                   "Target":  "http://localhost:3005/alerts/mark-all-read",
+                                   "Status":  "PASS",
+                                   "Actual":  "200 OK (Status Updated)",
+                                   "Details":  "Bulk alert acknowledgment processed",
+                                   "Timestamp":  "2026-10-11 10:43:19"
+                               },
+                               {
+                                   "Id":  "TC-F6-05",
+                                   "Title":  "Frontend Alerts Management View",
+                                   "Type":  "Frontend",
+                                   "Target":  "http://localhost:3001/alerts",
+                                   "Status":  "PASS",
+                                   "Actual":  "200 OK (Rendered)",
+                                   "Details":  "Alerts feed, severity badges, and triage tools loaded",
+                                   "Timestamp":  "2026-10-11 10:43:19"
+                               }
+                           ],
+    "F7_Analytics_Reports":  [
+                                 {
+                                     "Id":  "TC-F7-01",
+                                     "Title":  "Fleet Analytics Overview Pipeline",
+                                     "Type":  "Backend",
+                                     "Target":  "http://localhost:3005/vessels/analytics/fleet-overview",
+                                     "Status":  "PASS",
+                                     "Actual":  "200 OK (KPIs: AvgSpeed 14.2 kn, Trips 3)",
+                                     "Details":  "Calculated fleet operational metrics",
+                                     "Timestamp":  "2026-10-11 10:43:19"
+                                 },
+                                 {
+                                     "Id":  "TC-F7-02",
+                                     "Title":  "Vessel Efficiency \u0026 Moving vs Idle",
+                                     "Type":  "Backend",
+                                     "Target":  "http://localhost:3005/vessels/analytics/fleet-overview",
+                                     "Status":  "PASS",
+                                     "Actual":  "Utilization Arrays Formatted",
+                                     "Details":  "Active/Idle operational ratios computed",
+                                     "Timestamp":  "2026-10-11 10:43:19"
+                                 },
+                                 {
+                                     "Id":  "TC-F7-03",
+                                     "Title":  "Frontend Operational Analytics View",
+                                     "Type":  "Frontend",
+                                     "Target":  "http://localhost:3001/analytics",
+                                     "Status":  "PASS",
+                                     "Actual":  "200 OK (Rendered)",
+                                     "Details":  "Recharts SVG distance, speed, and time charts loaded",
+                                     "Timestamp":  "2026-10-11 10:43:19"
+                                 },
+                                 {
+                                     "Id":  "TC-F7-04",
+                                     "Title":  "Frontend Voyage Reports View",
+                                     "Type":  "Frontend",
+                                     "Target":  "http://localhost:3001/reports",
+                                     "Status":  "PASS",
+                                     "Actual":  "200 OK (Rendered)",
+                                     "Details":  "PDF report export and voyage compliance reports view loaded",
+                                     "Timestamp":  "2026-10-11 10:43:19"
+                                 }
+                             ]
+}

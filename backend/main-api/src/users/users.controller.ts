@@ -1,9 +1,64 @@
-import { Controller, Get, Put, Body, NotFoundException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Post,
+    Put,
+    Patch,
+    Delete,
+    Body,
+    Param,
+    NotFoundException,
+    HttpException,
+    HttpStatus
+} from '@nestjs/common';
 import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
     constructor(private readonly usersService: UsersService) {}
+
+    @Get()
+    async getAllUsers() {
+        return this.usersService.findAll();
+    }
+
+    @Get('roles')
+    async getRoles() {
+        return this.usersService.getRoles();
+    }
+
+    @Post()
+    async createUser(@Body() body: {
+        email: string;
+        firstName?: string;
+        lastName?: string;
+        password?: string;
+        roleName: string;
+        phoneNumber?: string;
+        companyName?: string;
+    }) {
+        if (!body.email) {
+            throw new HttpException('Email is required', HttpStatus.BAD_REQUEST);
+        }
+        if (!body.roleName) {
+            throw new HttpException('Role is required', HttpStatus.BAD_REQUEST);
+        }
+        return this.usersService.createUserWithRole(body);
+    }
+
+    @Patch(':id/role')
+    async updateRole(@Param('id') id: string, @Body() body: { roleName: string }) {
+        if (!body.roleName) {
+            throw new HttpException('Role name is required', HttpStatus.BAD_REQUEST);
+        }
+        return this.usersService.updateUserRole(id, body.roleName);
+    }
+
+    @Delete(':id')
+    async deleteUser(@Param('id') id: string) {
+        await this.usersService.deleteUser(id);
+        return { success: true, message: 'User deleted successfully' };
+    }
 
     @Get('profile')
     async getProfile() {

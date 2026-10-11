@@ -14,7 +14,9 @@ import {
     PanelLeftClose,
     PanelRightClose,
     X,
-    Compass
+    Compass,
+    Settings,
+    Smartphone
 } from 'lucide-react';
 
 interface NavigationSidebarProps {
@@ -162,6 +164,31 @@ export const NavigationSidebar = ({ mobileOpen = false, onCloseMobile }: Navigat
                             <div className={`flex items-center ${showCollapsed ? 'md:gap-0' : 'gap-3'}`}>
                                 <FileText size={18} className={`transition-all duration-300 group-hover:scale-110 ${pathname.startsWith('/reports') ? "text-blue-600 flex-shrink-0" : "text-slate-400 flex-shrink-0"}`} />
                                 {!showCollapsed && <span className="text-[14px] transition-transform duration-300 group-hover:translate-x-1 whitespace-nowrap">Reports</span>}
+                            </div>
+                        </Link>
+                    </div>
+
+                    {/* 8. Settings */}
+                    <div className="flex flex-col mt-0.5 mb-1">
+                        <Link href="/settings" onClick={closeMobileIfNeeded} className={`group flex items-center px-3 py-2.5 rounded-xl font-semibold transition-all duration-300 active:scale-[0.95] ${pathname.startsWith('/settings') ? 'text-blue-600 bg-blue-50/50 shadow-sm border border-blue-100/30' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'} ${showCollapsed ? 'md:justify-center' : 'justify-between'}`} title="Settings & Role Management">
+                            <div className={`flex items-center ${showCollapsed ? 'md:gap-0' : 'gap-3'}`}>
+                                <Settings size={18} className={`transition-all duration-300 group-hover:scale-110 group-hover:rotate-45 ${pathname.startsWith('/settings') ? "text-blue-600 flex-shrink-0" : "text-slate-400 flex-shrink-0"}`} />
+                                {!showCollapsed && <span className="text-[14px] transition-transform duration-300 group-hover:translate-x-1 whitespace-nowrap">Settings</span>}
+                            </div>
+                        </Link>
+                    </div>
+
+                    {/* 9. Fisherman Crew Mobile App */}
+                    <div className="flex flex-col mt-2 pt-2 border-t border-slate-100">
+                        <Link href="/crew" target="_blank" onClick={closeMobileIfNeeded} className={`group flex items-center px-3 py-2.5 rounded-xl font-semibold transition-all duration-300 active:scale-[0.95] text-sky-700 bg-sky-50/70 border border-sky-200/60 hover:bg-sky-100/80 ${showCollapsed ? 'md:justify-center' : 'justify-between'}`} title="Open Fisherman Mobile App (PWA)">
+                            <div className={`flex items-center ${showCollapsed ? 'md:gap-0' : 'gap-3'}`}>
+                                <Smartphone size={18} className="text-sky-600 flex-shrink-0 transition-transform group-hover:scale-110" />
+                                {!showCollapsed && (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[13px] font-bold whitespace-nowrap">Fisherman Crew App</span>
+                                        <span className="text-[10px] bg-sky-600 text-white font-extrabold px-1.5 py-0.5 rounded uppercase">PWA</span>
+                                    </div>
+                                )}
                             </div>
                         </Link>
                     </div>

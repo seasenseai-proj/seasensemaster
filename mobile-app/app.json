@@ -1,23 +1,33 @@
 {
   "expo": {
-    "name": "maritime",
-    "slug": "maritime",
+    "name": "SeaSense Crew",
+    "slug": "seasense-crew",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": false,
+    "android": {
+      "package": "com.seasense.crew",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#050c18"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "INTERNET",
+        "VIBRATE"
+      ]
+    },
     "ios": {
+      "bundleIdentifier": "com.seasense.crew",
       "supportsTablet": true
     },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#ffffff"
-      }
-    },
-    "web": {},
     "plugins": [
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      "expo-location"
     ]
   }
 }

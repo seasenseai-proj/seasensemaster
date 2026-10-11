@@ -1,0 +1,97 @@
+/* Maritime Tactical Design System */
+
+:root {
+  --bg-space: #050c18;
+  --bg-card: #0b172a;
+  --bg-elevated: #112240;
+  --accent-cyan: #0ea5e9;
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-red: #ef4444;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-cyan: rgba(14, 165, 233, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-space);
+  color: #f1f5f9;
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Glassmorphism Classes */
+.glass-panel {
+  background: rgba(11, 23, 42, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+}
+
+.glass-pill {
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Pulsing Beacon Waves */
+@keyframes sonar-wave {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.animate-sonar {
+  animation: sonar-wave 2.2s cubic-bezier(0.1, 0.8, 0.3, 1) infinite;
+}
+
+/* Crimson Emergency Radar Pulse */
+@keyframes sos-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7), 0 0 25px rgba(220, 38, 38, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 22px rgba(239, 68, 68, 0), 0 0 45px rgba(220, 38, 38, 0.8);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0), 0 0 25px rgba(220, 38, 38, 0.5);
+  }
+}
+
+.sos-glow-button {
+  animation: sos-pulse-ring 2s infinite;
+}
+
+/* Scrollbar Hide */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom Leaflet Map Dark Styling */
+.leaflet-container {
+  background: #060e1d !important;
+  font-family: 'Outfit', sans-serif !important;
+}
+
+.leaflet-control-attribution {
+  display: none !important;
+}
