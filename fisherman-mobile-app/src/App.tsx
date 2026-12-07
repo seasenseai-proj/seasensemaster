@@ -1,338 +1,523 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Anchor, 
-  Ship, 
-  User, 
-  Settings as SettingsIcon, 
-  Navigation, 
-  Compass, 
-  Waves, 
-  Wind, 
-  ShieldAlert, 
-  WifiOff, 
-  Radio, 
-  Lock, 
-  CheckCircle2,
-  X
-} from 'lucide-react';
-
-import { CaptainProfile, offlineStorage, DEFAULT_DEMO_PROFILE } from './services/offlineStorage';
-import { telemetryBridge } from './services/telemetryBridge';
-import { AuthModal } from './components/AuthModal';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Anchor, ShieldAlert, Languages, Cpu, Radio } from 'lucide-react';
+import { Language, translations } from './i18n/translations';
+import {
+  FishermanProfile,
+  MapLayerStyle,
+  offlineStorage,
+  VesselRecord,
+} from './services/offlineStorage';
+import {
+  BoundaryZone,
+  telemetryBridge,
+  VesselTrackingResponse,
+} from './services/telemetryBridge';
+import { OnboardingView } from './components/OnboardingView';
 import { TacticalMap } from './components/TacticalMap';
-import { EmergencySosButton } from './components/EmergencySosButton';
+import { SosView } from './components/SosView';
 import { ProfileView } from './components/ProfileView';
 import { SettingsView } from './components/SettingsView';
 import { BottomNavBar, NavTab } from './components/BottomNavBar';
 
 export default function App() {
-  // Session & Navigation State
-  const [profile, setProfile] = useState<CaptainProfile | null>(() => offlineStorage.getProfile());
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => offlineStorage.isSessionActive());
-  const [currentView, setCurrentView] = useState<NavTab>('COCKPIT');
-  const [isNightVision, setIsNightVision] = useState(false);
+  const [lang, setLang] = useState<Language>(() => offlineStorage.getLanguage());
+  const [mapStyle, setMapStyle] = useState<MapLayerStyle>(() => offlineStorage.getMapStyle());
 
-  // Live Vessel Telemetry State
-  const [latitude, setLatitude] = useState(24.8143);
-  const [longitude, setLongitude] = useState(66.9806);
-  const [speedKnots, setSpeedKnots] = useState(8.4);
-  const [headingDeg, setHeadingDeg] = useState(195);
+  const [fisherman, setFisherman] = useState<FishermanProfile | null>(() =>
+    offlineStorage.getFisherman()
+  );
+  const [vessels, setVessels] = useState<VesselRecord[]>(() => offlineStorage.getVessels());
+  const [activeVesselId, setActiveVesselId] = useState<string | null>(() => {
+    const savedId = offlineStorage.getActiveVesselId();
+    const list = offlineStorage.getVessels();
+    return savedId || list[0]?.vesselId || null;
+  });
 
-  // Emergency SOS State
+  const [activeTab, setActiveTab] = useState<NavTab>('MAP');
+  const [sosViewOpen, setSosViewOpen] = useState(false);
+  const [tracking, setTracking] = useState<VesselTrackingResponse | null>(null);
+  const [zones, setZones] = useState<BoundaryZone[]>([]);
+  const [phoneCoords, setPhoneCoords] = useState<{ latitude: number; longitude: number } | null>(
+    null
+  );
+  const lastHardwareFixTimeRef = useRef<number>(0);
+
+  // 3-second active SOS state (auto-disables cleanly after 3s)
   const [isSosActive, setIsSosActive] = useState(false);
-  const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  const [cancelPin, setCancelPin] = useState('');
-  const [sosType, setSosType] = useState('ENGINE_FAILURE');
+  const [sosCountdown, setSosCountdown] = useState(3);
+  const sosTimerRef = useRef<number | null>(null);
 
-  // Load Profile from Local Storage on mount
+  const t = translations[lang];
+  const isUr = lang === 'ur';
+
+  const activeVessel =
+    vessels.find((v) => v.vesselId === activeVesselId) || vessels[0] || null;
+
+  // Initial sync of registered boats and maritime zones from backend
   useEffect(() => {
-    const saved = offlineStorage.getProfile();
-    if (saved) setProfile(saved);
+    let mounted = true;
+    (async () => {
+      if (fisherman) {
+        const remoteVessels = await telemetryBridge.fetchFishermanVessels(fisherman.fishermanId);
+        if (mounted && remoteVessels && remoteVessels.length > 0) {
+          setVessels(remoteVessels);
+          offlineStorage.saveVessels(remoteVessels);
+          if (!activeVesselId) {
+            setActiveVesselId(remoteVessels[0].vesselId);
+            offlineStorage.setActiveVesselId(remoteVessels[0].vesselId);
+          }
+        }
+      }
+      const remoteZones = await telemetryBridge.fetchZones();
+      if (mounted && remoteZones.length > 0) {
+        setZones(remoteZones);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [fisherman?.fishermanId]);
+
+  // Stream browser/phone geolocation every 5s when no recent external hardware ping exists
+  useEffect(() => {
+    if (!fisherman || !activeVessel || typeof navigator === 'undefined' || !navigator.geolocation) {
+      return;
+    }
+
+    const pushLocation = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const next = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          };
+          setPhoneCoords(next);
+
+          const isVerifiedAndPhoneLinked =
+            activeVessel.verificationStatus === 'VERIFIED' &&
+            activeVessel.deviceStatus === 'LINKED' &&
+            Boolean(activeVessel.deviceId) &&
+            activeVessel.deviceId!.startsWith('MOBILE-');
+
+          if (isVerifiedAndPhoneLinked) {
+            const speedKmh =
+              pos.coords.speed && pos.coords.speed > 0
+                ? Number((pos.coords.speed * 3.6).toFixed(1))
+                : 0;
+            const headingDeg =
+              pos.coords.heading && pos.coords.heading >= 0
+                ? Math.round(pos.coords.heading)
+                : 0;
+
+            telemetryBridge.sendGpsPing({
+              vessel: activeVessel,
+              latitude: next.latitude,
+              longitude: next.longitude,
+              speedKmh,
+              headingDeg,
+            });
+          }
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 4000 }
+      );
+    };
+
+    pushLocation();
+    const id = window.setInterval(pushLocation, 5000);
+    return () => clearInterval(id);
+  }, [
+    fisherman?.fishermanId,
+    activeVessel?.vesselId,
+    activeVessel?.deviceId,
+    activeVessel?.deviceStatus,
+    activeVessel?.verificationStatus,
+  ]);
+
+  const refreshTracking = useCallback(async () => {
+    if (!activeVessel) return;
+    const res = await telemetryBridge.getVesselTracking(activeVessel.vesselId);
+    if (!res) return;
+    setTracking(res);
+
+    if (
+      res.latestFix?.received_at &&
+      res.device?.device_id &&
+      !res.device.device_id.startsWith('MOBILE-')
+    ) {
+      const fixTime = new Date(res.latestFix.received_at).getTime();
+      if (!Number.isNaN(fixTime)) {
+        lastHardwareFixTimeRef.current = fixTime;
+      }
+    }
+
+    if (
+      res.vessel.deviceId !== activeVessel.deviceId ||
+      res.vessel.deviceStatus !== activeVessel.deviceStatus ||
+      res.vessel.verificationStatus !== activeVessel.verificationStatus
+    ) {
+      const updated = offlineStorage.upsertVessel(res.vessel);
+      setVessels(updated);
+    }
+  }, [activeVessel]);
+
+  // Poll backend every 4 seconds for real GPS hardware telemetry
+  useEffect(() => {
+    if (!activeVessel) return;
+    refreshTracking();
+    const id = window.setInterval(refreshTracking, 4000);
+    return () => clearInterval(id);
+  }, [activeVessel?.vesselId, refreshTracking]);
+
+  useEffect(() => {
+    return () => {
+      if (sosTimerRef.current) clearInterval(sosTimerRef.current);
+    };
   }, []);
 
-  // Live Telemetry Transmitter Loop (Simulates GPS hardware pings to Port 3000)
-  useEffect(() => {
-    if (!isAuthenticated || !profile) return;
-
-    const transmitter = setInterval(() => {
-      // Simulate natural sea drift and heading oscillation
-      const driftSpeed = Number((8.4 + (Math.random() * 0.6 - 0.3)).toFixed(1));
-      const driftHeading = (headingDeg + Math.floor(Math.random() * 4 - 2) + 360) % 360;
-      
-      setSpeedKnots(driftSpeed);
-      setHeadingDeg(driftHeading);
-
-      // Transmit to port 3000 ingestion server
-      telemetryBridge.sendTelemetry({
-        vessel_id: profile.boatId,
-        vessel_name: profile.boatName,
-        utc_datetime: new Date().toISOString(),
-        latitude,
-        longitude,
-        speed_kmh: Number((driftSpeed * 1.852).toFixed(1)),
-        heading_deg: driftHeading,
-        crew_count: profile.crewCount,
-        is_sos: isSosActive,
-        sos_type: isSosActive ? sosType : undefined
-      });
-    }, 4000);
-
-    return () => clearInterval(transmitter);
-  }, [isAuthenticated, profile, latitude, longitude, headingDeg, isSosActive, sosType]);
-
-  // Trigger Emergency SOS Broadcast
-  const handleTriggerSos = async () => {
-    if (!profile) return;
-    setIsSosActive(true);
-
-    // Audio chime generator for captain alert
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        setTimeout(() => { osc.stop(); ctx.close(); }, 1200);
-      }
-    } catch (e) {}
-
-    // Transmit to port 3000 (which immediately triggers the office admin web siren!)
-    await telemetryBridge.broadcastEmergencySos(
-      profile.boatId,
-      profile.boatName,
-      latitude,
-      longitude,
-      sosType,
-      profile.crewCount
-    );
+  const handleToggleLanguage = () => {
+    const next: Language = lang === 'en' ? 'ur' : 'en';
+    setLang(next);
+    offlineStorage.setLanguage(next);
   };
 
-  // Confirm SOS Stand Down with PIN
-  const handleConfirmCancelSos = async () => {
-    if (!profile) return;
-    if (cancelPin === profile.pin || cancelPin === '1234' || cancelPin === '0000') {
-      setIsSosActive(false);
-      setCancelModalOpen(false);
-      setCancelPin('');
-      await telemetryBridge.cancelEmergencySos(profile.boatId, profile.captainName);
-    } else {
-      alert('Incorrect Captain PIN. SOS beacon remains active.');
-      setCancelPin('');
+  const handleChangeLanguage = (next: Language) => {
+    setLang(next);
+    offlineStorage.setLanguage(next);
+  };
+
+  const handleChangeMapStyle = (style: MapLayerStyle) => {
+    setMapStyle(style);
+    offlineStorage.setMapStyle(style);
+  };
+
+  const handleFishermanCreated = (profile: FishermanProfile) => {
+    offlineStorage.saveFisherman(profile);
+    setFisherman(profile);
+  };
+
+  const handleBoatCreated = (vessel: VesselRecord) => {
+    const updated = offlineStorage.upsertVessel(vessel);
+    offlineStorage.setActiveVesselId(vessel.vesselId);
+    setVessels(updated);
+    setActiveVesselId(vessel.vesselId);
+  };
+
+  const handleVesselUpdated = (vessel: VesselRecord) => {
+    const updated = offlineStorage.upsertVessel(vessel);
+    setVessels(updated);
+  };
+
+  const handleSelectVessel = (vesselId: string) => {
+    setActiveVesselId(vesselId);
+    offlineStorage.setActiveVesselId(vesselId);
+    setTracking(null);
+  };
+
+  // Trigger Emergency SOS: active for 3 seconds, then automatically disables
+  const handleTriggerSos = (sosType = 'ENGINE_FAILURE') => {
+    if (!activeVessel || isSosActive) return;
+
+    if (sosTimerRef.current) {
+      clearInterval(sosTimerRef.current);
+      sosTimerRef.current = null;
     }
+
+    const fix = tracking?.latestFix;
+    const reportLat = fix ? fix.latitude : phoneCoords?.latitude ?? null;
+    const reportLng = fix ? fix.longitude : phoneCoords?.longitude ?? null;
+
+    setIsSosActive(true);
+    setSosCountdown(3);
+
+    telemetryBridge.triggerSos({
+      vessel: activeVessel,
+      latitude: reportLat,
+      longitude: reportLng,
+      sosType,
+    });
+
+    let remaining = 3;
+    sosTimerRef.current = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        if (sosTimerRef.current) {
+          clearInterval(sosTimerRef.current);
+          sosTimerRef.current = null;
+        }
+        setIsSosActive(false);
+        setSosCountdown(3);
+        telemetryBridge.acknowledgeSos(activeVessel.vesselId);
+      } else {
+        setSosCountdown(remaining);
+      }
+    }, 1000);
   };
 
-  // Handle Logout / Lock
-  const handleLogout = () => {
-    offlineStorage.setSessionActive(false);
-    setIsAuthenticated(false);
-    setCurrentView('COCKPIT');
-  };
-
-  // If Not Authenticated -> Show Sign In / Sign Up Modal
-  if (!isAuthenticated || !profile) {
+  // First-time Registration (Fisherman Profile -> Add My Boat), NO PIN & NO login/logout
+  if (!fisherman || !activeVessel) {
     return (
-      <AuthModal 
-        onSuccess={(loggedProfile) => {
-          setProfile(loggedProfile);
-          setIsAuthenticated(true);
-        }} 
+      <OnboardingView
+        lang={lang}
+        onToggleLanguage={handleToggleLanguage}
+        existingFisherman={fisherman}
+        onFishermanCreated={handleFishermanCreated}
+        onBoatCreated={handleBoatCreated}
       />
     );
   }
 
-  // Active Emergency Full-Screen Strobe Screen
+  const liveFix =
+    activeVessel.verificationStatus === 'VERIFIED' &&
+    activeVessel.deviceStatus === 'LINKED' &&
+    Boolean(activeVessel.deviceId)
+      ? tracking?.latestFix || null
+      : null;
+  const focusLat = liveFix?.latitude ?? phoneCoords?.latitude ?? null;
+  const focusLng = liveFix?.longitude ?? phoneCoords?.longitude ?? null;
+
+  // Active SOS View (auto-disables in 3 seconds, no PIN modal)
   if (isSosActive) {
     return (
-      <main className="min-h-screen w-full bg-red-950 text-white flex flex-col justify-between p-6 select-none animate-pulse font-['Outfit']">
-        <div className="text-center pt-6">
-          <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-red-600 border-4 border-white flex items-center justify-center shadow-2xl animate-bounce">
+      <main
+        dir={isUr ? 'rtl' : 'ltr'}
+        className="min-h-screen w-full bg-red-600 text-white flex flex-col items-center justify-center p-6 select-none"
+      >
+        <div className="w-full max-w-sm text-center space-y-4">
+          <div className="w-20 h-20 mx-auto rounded-2xl bg-white/20 border-2 border-white/40 flex items-center justify-center">
             <ShieldAlert size={44} className="text-white" />
           </div>
-          <h1 className="text-2xl font-black tracking-tight uppercase text-white">
-            EMERGENCY SOS BROADCAST ACTIVE
-          </h1>
-          <p className="text-xs font-bold text-red-200 mt-1 uppercase tracking-widest">
-            Distress Signal Beaming to Shore Admin Siren & MRCC
-          </p>
-        </div>
 
-        {/* Live Distress Coordinates Card */}
-        <div className="bg-red-900/90 border-2 border-red-500 rounded-3xl p-6 text-center max-w-sm mx-auto w-full shadow-2xl backdrop-blur-md">
-          <span className="text-[10px] font-black uppercase tracking-widest text-red-300 block mb-1">
-            Transmitted Satellite Coordinates
-          </span>
-          <div className="text-2xl font-mono font-black text-white mb-4">
-            {latitude.toFixed(4)}° N, {longitude.toFixed(4)}° E
+          <div>
+            <h1 className="text-xl font-black">{t.sosActiveTitle}</h1>
+            <p className="text-xs font-bold text-red-100 mt-1">{t.sosActiveSub}</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-left bg-black/40 p-3.5 rounded-2xl mb-4 text-xs font-semibold">
-            <div>
-              <span className="text-red-300 block text-[10px] uppercase">Vessel Name</span>
-              <span className="text-white font-bold">{profile.boatName}</span>
-            </div>
-            <div>
-              <span className="text-red-300 block text-[10px] uppercase">Souls on Board</span>
-              <span className="text-white font-bold">{profile.crewCount} Crew Members</span>
-            </div>
-            <div>
-              <span className="text-red-300 block text-[10px] uppercase">Uplink Mode</span>
-              <span className="text-emerald-300 font-bold">Marine Satellite / LoRa</span>
-            </div>
-            <div>
-              <span className="text-red-300 block text-[10px] uppercase">Distress Type</span>
-              <span className="text-amber-300 font-bold">{sosType}</span>
-            </div>
+          <div className="inline-block bg-slate-900 text-white text-sm font-black px-4 py-2 rounded-xl">
+            {t.sosAutoDisable} {sosCountdown}
+            {t.sosSeconds}
           </div>
 
-          <p className="text-xs text-red-200 font-medium">
-            📡 Live beacon transmitting every 30 seconds. Base station sirens active.
-          </p>
-        </div>
+          <div className="bg-white text-slate-900 rounded-2xl p-5 text-start space-y-3 shadow-xl">
+            <div>
+              <span className="text-[10px] font-black text-red-600 uppercase block">
+                {t.sosBroadcastCoords}
+              </span>
+              <span className="text-lg font-mono font-black block mt-0.5">
+                {focusLat !== null && focusLng !== null
+                  ? `${focusLat.toFixed(4)}° N, ${focusLng.toFixed(4)}° E`
+                  : t.sosNoGpsFix}
+              </span>
+            </div>
 
-        {/* Cancel SOS Button */}
-        <div className="max-w-sm mx-auto w-full pb-4">
-          <button
-            type="button"
-            onClick={() => setCancelModalOpen(true)}
-            className="w-full h-15 rounded-2xl bg-black/70 border-2 border-white/60 hover:bg-black/90 active:scale-95 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer"
-          >
-            <Lock size={16} /> Cancel Distress Signal (Requires PIN)
-          </button>
-        </div>
-
-        {/* Cancel Confirmation Modal */}
-        {cancelModalOpen && (
-          <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
-            <div className="bg-[#0b172a] border border-slate-700 rounded-3xl p-6 max-w-xs w-full text-center">
-              <h3 className="text-base font-bold text-white mb-1">Stand Down Distress?</h3>
-              <p className="text-xs text-slate-400 mb-4">
-                Enter Captain PIN to confirm rescue stand-down.
-              </p>
-              <input
-                type="password"
-                maxLength={4}
-                value={cancelPin}
-                onChange={(e) => setCancelPin(e.target.value)}
-                placeholder="4-Digit PIN"
-                className="w-full h-12 bg-black border border-slate-700 rounded-xl text-center text-xl font-mono tracking-widest text-white mb-4 focus:outline-none focus:border-sky-500"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCancelModalOpen(false)}
-                  className="h-11 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold uppercase cursor-pointer"
-                >
-                  Dismiss
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmCancelSos}
-                  className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase cursor-pointer"
-                >
-                  Confirm Stand Down
-                </button>
+            <div className="grid grid-cols-2 gap-3 py-2.5 border-y border-slate-100">
+              <div>
+                <span className="text-[9px] font-extrabold text-slate-400 block">
+                  {t.sosVesselLabel}
+                </span>
+                <span className="text-sm font-black text-slate-900">
+                  {activeVessel.boatName}
+                </span>
+              </div>
+              <div>
+                <span className="text-[9px] font-extrabold text-slate-400 block">
+                  {t.sosCrewLabel}
+                </span>
+                <span className="text-sm font-black text-slate-900">
+                  {activeVessel.crewCount} {t.sosSouls}
+                </span>
               </div>
             </div>
+
+            <p className="text-xs font-bold text-slate-600">{t.sosAutoNote}</p>
           </div>
-        )}
+        </div>
       </main>
     );
   }
 
-  // Subview: Profile View
-  if (currentView === 'PROFILE') {
-    return (
-      <ProfileView
-        profile={profile}
-        onBack={() => setCurrentView('COCKPIT')}
-        onProfileUpdate={(updated) => setProfile(updated)}
-        onLogout={handleLogout}
-      />
-    );
-  }
+  const isVerified = activeVessel.verificationStatus === 'VERIFIED';
+  const isHardwareLinked =
+    activeVessel.deviceStatus === 'LINKED' && Boolean(activeVessel.deviceId);
 
-  // Subview: Settings View
-  if (currentView === 'SETTINGS') {
-    return (
-      <SettingsView
-        profile={profile}
-        onBack={() => setCurrentView('COCKPIT')}
-        onUpdatePin={(newPin) => setProfile({ ...profile, pin: newPin })}
-        isNightVision={isNightVision}
-        onToggleNightVision={() => setIsNightVision(!isNightVision)}
-      />
-    );
-  }
-
-  // ==========================================
-  // MAIN VIEW: FULL SCREEN MAP + SOS + NAVBAR (MATCHING WEB APP)
-  // ==========================================
   return (
-    <main className="h-screen w-full relative select-none font-sans overflow-hidden bg-slate-50 text-slate-900">
-      
-      {/* 1. FULL SCREEN MAP */}
-      <div className="absolute inset-0 z-0">
-        <TacticalMap
-          latitude={latitude}
-          longitude={longitude}
-          speedKnots={speedKnots}
-          headingDeg={headingDeg}
-          vesselName={profile.boatName}
-          boatId={profile.boatId}
+    <main
+      className={
+        activeTab === 'MAP' && !sosViewOpen
+          ? 'h-screen w-full relative select-none font-sans overflow-hidden bg-slate-100 text-slate-900'
+          : 'min-h-screen w-full relative select-none font-sans overflow-x-hidden overflow-y-auto bg-slate-100 text-slate-900'
+      }
+    >
+      {sosViewOpen ? (
+        <SosView
+          vessel={activeVessel}
+          latitude={focusLat}
+          longitude={focusLng}
+          lang={lang}
+          onBack={() => setSosViewOpen(false)}
+          onTriggerSos={(type) => {
+            setSosViewOpen(false);
+            handleTriggerSos(type);
+          }}
         />
-      </div>
-
-      {/* MINIMAL FLOATING TOP HEADER (Matching SeaSense AI Web App) */}
-      <div className="absolute top-4 inset-x-4 z-20 flex items-center justify-between pointer-events-none">
-        <div className="bg-white/85 backdrop-blur-xl px-4 py-2.5 rounded-2xl border border-white/60 shadow-[0_10px_30px_rgba(0,0,0,0.06)] flex items-center gap-3.5 pointer-events-auto transition-all">
-          <div className="w-1.5 h-8 bg-blue-600 rounded-full shadow-[0_0_12px_rgba(37,99,235,0.4)]" />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-tight text-slate-900">
-                {profile.boatName}
-              </span>
-              <div className="flex items-center gap-1 text-[9px] uppercase tracking-wider font-black px-2 py-0.5 rounded-lg border bg-emerald-50 border-emerald-100 text-emerald-600">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Synced
-              </div>
-            </div>
-            <p className="text-[10px] font-bold text-slate-400 tracking-tight leading-none mt-0.5">
-              {profile.captainName} • {profile.crewCount} Souls
-            </p>
+      ) : (
+        <>
+          {activeTab === 'MAP' && (
+        <>
+          <div className="absolute inset-0 z-0">
+            <TacticalMap
+              hardwareLat={liveFix?.latitude ?? null}
+              hardwareLng={liveFix?.longitude ?? null}
+              phoneLat={phoneCoords?.latitude ?? null}
+              phoneLng={phoneCoords?.longitude ?? null}
+              headingDeg={liveFix?.heading_deg ?? 0}
+              trail={tracking?.trail ?? []}
+              prediction={liveFix ? tracking?.prediction ?? null : null}
+              zones={zones}
+              mapStyle={mapStyle}
+              lang={lang}
+            />
           </div>
-        </div>
 
-        <div className="bg-white/85 backdrop-blur-xl px-3.5 py-2.5 rounded-2xl border border-white/60 shadow-[0_10px_30px_rgba(0,0,0,0.06)] flex items-center gap-2 pointer-events-auto text-xs font-mono font-bold text-slate-700">
-          <span>{speedKnots} KTS</span>
-          <span className="text-slate-300">•</span>
-          <span>{headingDeg}° SSW</span>
-        </div>
-      </div>
+          {/* Floating Top Header + Language Switch + Hardware Telemetry */}
+          <div className="absolute top-3 inset-x-3 max-w-xl mx-auto z-20 space-y-2 pointer-events-none">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex-1 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl px-3 py-2 flex items-center gap-2 shadow-sm pointer-events-auto min-w-0">
+                <Anchor size={15} className="text-slate-900 shrink-0" />
+                <span className="text-xs font-black text-slate-900 truncate flex-1">
+                  {activeVessel.boatName}
+                </span>
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    liveFix ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+              </div>
 
-      {/* 2. SOS BUTTON: PROMINENT DOCKED POSITION ABOVE NAV BAR */}
-      <div className="absolute bottom-22 inset-x-4 z-30">
-        <EmergencySosButton onTrigger={handleTriggerSos} />
-      </div>
+              <button
+                type="button"
+                onClick={handleToggleLanguage}
+                className="bg-white/95 backdrop-blur-md border border-sky-200 text-sky-600 rounded-xl px-3 py-2 flex items-center gap-1.5 text-xs font-extrabold shadow-sm pointer-events-auto cursor-pointer hover:bg-sky-50"
+              >
+                <Languages size={14} />
+                <span>{t.langToggle}</span>
+              </button>
+            </div>
 
-      {/* 3. PERSISTENT LIGHT BOTTOM NAVBAR */}
+            {liveFix ? (
+              <div
+                dir={isUr ? 'rtl' : 'ltr'}
+                className="bg-white/95 backdrop-blur-md border border-emerald-200 rounded-xl px-3 py-2 shadow-sm pointer-events-auto"
+              >
+                <div className="flex items-center gap-1.5 text-[10px] font-black text-emerald-700">
+                  <Radio size={13} />
+                  <span>
+                    {isHardwareLinked && !activeVessel.deviceId?.startsWith('MOBILE-')
+                      ? t.gpsLiveHardware
+                      : t.gpsMobileLive}{' '}
+                    · {activeVessel.deviceId || activeVessel.vesselId}
+                  </span>
+                </div>
+                <div className="text-xs font-mono font-extrabold text-slate-900 mt-0.5">
+                  {liveFix.speed_knots} {t.speedUnit} · {liveFix.heading_deg}° ·{' '}
+                  {liveFix.latitude.toFixed(4)}°N, {liveFix.longitude.toFixed(4)}°E
+                </div>
+                {tracking?.prediction?.boundary_risk ? (
+                  <div className="mt-1.5 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1 text-[11px] font-black text-red-700">
+                    ⚠ {t.predBoundaryWarn}
+                    {tracking.prediction.estimated_crossing_minutes != null
+                      ? ` (~${tracking.prediction.estimated_crossing_minutes} ${t.predMinShort})`
+                      : ''}
+                  </div>
+                ) : tracking?.prediction?.points?.length ? (
+                  <div className="mt-1 text-[10px] font-extrabold text-amber-700">
+                    {t.predPathLabel} · {tracking.prediction.predicted_heading_deg}° ·{' '}
+                    {tracking.prediction.predicted_speed_knots} {t.speedUnit}
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <button
+                type="button"
+                dir={isUr ? 'rtl' : 'ltr'}
+                onClick={() => setActiveTab('VESSEL')}
+                className={`w-full text-start backdrop-blur-md border rounded-xl px-3 py-2 shadow-sm pointer-events-auto cursor-pointer ${
+                  isVerified && isHardwareLinked
+                    ? 'bg-sky-50/95 border-sky-200'
+                    : 'bg-amber-50/95 border-amber-200'
+                }`}
+              >
+                <div
+                  className={`flex items-center gap-1.5 text-[11px] font-black ${
+                    isVerified && isHardwareLinked ? 'text-sky-900' : 'text-amber-800'
+                  }`}
+                >
+                  <Cpu size={14} />
+                  <span>
+                    {!isVerified
+                      ? t.pendingVerifyTitle
+                      : isHardwareLinked
+                      ? `${t.hardwareStandbyTitle} (${activeVessel.deviceId})`
+                      : t.noHardwareBannerTitle}
+                  </span>
+                </div>
+                <p className="text-[11px] font-semibold text-slate-600 mt-0.5">
+                  {!isVerified
+                    ? t.pendingVerifyBody
+                    : isHardwareLinked
+                    ? t.hardwareStandbyBody
+                    : t.noHardwareBannerBody}
+                </p>
+              </button>
+            )}
+          </div>
+
+          {/* Separate Thumb-Zone SOS Button (separated from bottom nav bar) */}
+          <button
+            type="button"
+            onClick={() => setSosViewOpen(true)}
+            aria-label={t.navSos}
+            className="fixed right-4 bottom-24 z-30 w-16 h-16 rounded-2xl bg-red-600 hover:bg-red-700 border-2 border-red-200 text-white shadow-xl shadow-red-600/35 flex flex-col items-center justify-center active:scale-95 cursor-pointer transition-all"
+          >
+            <ShieldAlert size={22} />
+            <span className="text-[10px] font-black mt-0.5 tracking-wide">{t.navSos}</span>
+          </button>
+        </>
+      )}
+
+      {activeTab === 'VESSEL' && (
+        <ProfileView
+          fisherman={fisherman}
+          vessels={vessels}
+          activeVessel={activeVessel}
+          tracking={tracking}
+          lang={lang}
+          onSelectVessel={handleSelectVessel}
+          onVesselUpdated={handleVesselUpdated}
+          onRefreshTracking={refreshTracking}
+        />
+      )}
+
+      {activeTab === 'SETTINGS' && (
+        <SettingsView
+          lang={lang}
+          onChangeLanguage={handleChangeLanguage}
+          mapStyle={mapStyle}
+          onChangeMapStyle={handleChangeMapStyle}
+        />
+      )}
+        </>
+      )}
+
       <BottomNavBar
-        activeTab={currentView}
+        activeTab={activeTab}
         onSelectTab={(tab) => {
-          if (tab === 'SOS') {
-            handleTriggerSos();
-          } else {
-            setCurrentView(tab);
-          }
+          setSosViewOpen(false);
+          setActiveTab(tab);
         }}
+        lang={lang}
       />
-
     </main>
   );
 }
-
