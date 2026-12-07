@@ -34,7 +34,6 @@ export interface VesselLiveUpdate {
     latitude?: number; // Legacy/Fallback
     longitude?: number; // Legacy/Fallback
     timestamp?: string | Date;
-    fuelLevel?: number;
     engineStatus?: string;
     coordinates?: [number, number];
 }

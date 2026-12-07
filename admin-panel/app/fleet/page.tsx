@@ -1,27 +1,66 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useVesselStore } from '@/store/useVesselStore';
-import { Ship, Activity, Navigation, Droplets, MapPin, Gauge, Plus } from 'lucide-react';
+import { getIngestionUrl } from '@/lib/config';
+import { fetchVerifiedHardwareVessels } from '@/lib/vessels';
+import { Ship, Activity, Navigation, MapPin, Gauge, Plus, ShieldCheck, XCircle, Clock } from 'lucide-react';
 import AddVesselModal from '@/components/fleet/AddVesselModal';
 
 export default function FleetMasterPage() {
     const { vessels, livePositions, setVessels } = useVesselStore();
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [pendingVessels, setPendingVessels] = useState<any[]>([]);
+    const [verifyingId, setVerifyingId] = useState<string | null>(null);
     
     const vesselList = Object.values(vessels);
 
-    const fetchVessels = async () => {
+    const fetchPendingVessels = useCallback(async () => {
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
-            const res = await fetch(`${apiURL}/vessels`);
+            const ingestionUrl = getIngestionUrl();
+            if (!ingestionUrl) return;
+            const res = await fetch(`${ingestionUrl}/api/vessels?verified=false`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
-                setVessels(data);
+                setPendingVessels(Array.isArray(data.vessels) ? data.vessels : []);
+            }
+        } catch {
+            // Ignore transient ingestion offline errors
+        }
+    }, []);
+
+    const fetchVessels = useCallback(async () => {
+        try {
+            const result = await fetchVerifiedHardwareVessels();
+            if (result) {
+                setVessels(result.vessels);
             }
         } catch (err) {
             console.error("Failed to fetch updated vessels:", err);
+        }
+    }, [setVessels]);
+
+    useEffect(() => {
+        fetchPendingVessels();
+        fetchVessels();
+    }, [fetchPendingVessels, fetchVessels]);
+
+    const handleVerifyAction = async (vesselId: string, action: 'verify' | 'reject') => {
+        setVerifyingId(vesselId);
+        try {
+            const ingestionUrl = getIngestionUrl();
+            if (!ingestionUrl) return;
+            const res = await fetch(`${ingestionUrl}/api/vessels/${encodeURIComponent(vesselId)}/${action}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ verified_by: 'Admin' }),
+            });
+            if (res.ok) {
+                await Promise.all([fetchPendingVessels(), fetchVessels()]);
+            }
+        } finally {
+            setVerifyingId(null);
         }
     };
 
@@ -49,6 +88,69 @@ export default function FleetMasterPage() {
                         <Plus size={18} /> Add New Vessel
                     </button>
                 </div>
+
+                {pendingVessels.length > 0 && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-3xl p-6 space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2.5 text-amber-900">
+                                <Clock size={18} />
+                                <h2 className="text-base font-bold">
+                                    Pending Boat Verifications ({pendingVessels.length})
+                                </h2>
+                            </div>
+                            <span className="text-xs font-semibold text-amber-700">
+                                Unverified boats stay hidden from the fleet & live map until approved.
+                            </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {pendingVessels.map((pv) => (
+                                <div
+                                    key={pv.vessel_id}
+                                    className="bg-white border border-amber-200 rounded-2xl p-4 flex flex-col justify-between gap-3"
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div>
+                                            <div className="font-bold text-slate-900">{pv.boat_name}</div>
+                                            <div className="text-xs font-mono text-slate-500">
+                                                {pv.vessel_id}
+                                                {pv.registration_number ? ` · ${pv.registration_number}` : ''}
+                                            </div>
+                                            <div className="text-xs text-slate-600 mt-1">
+                                                {pv.fisherman_name ? `${pv.fisherman_name} (${pv.fisherman_mobile || '--'}) · ` : ''}
+                                                {pv.boat_type} · {pv.home_harbour || 'No Harbour'} · Crew: {pv.crew_count}
+                                            </div>
+                                            <div className="text-[11px] font-semibold text-slate-500 mt-1">
+                                                Device: {pv.device_id ? `${pv.device_id} (Linked)` : 'Pending Device Link'}
+                                            </div>
+                                        </div>
+                                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
+                                            Pending
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                                        <button
+                                            type="button"
+                                            disabled={verifyingId === pv.vessel_id}
+                                            onClick={() => handleVerifyAction(pv.vessel_id, 'verify')}
+                                            className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                        >
+                                            <ShieldCheck size={14} /> Verify & Add Boat
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={verifyingId === pv.vessel_id}
+                                            onClick={() => handleVerifyAction(pv.vessel_id, 'reject')}
+                                            className="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                        >
+                                            <XCircle size={14} /> Reject
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-1 xl:grid-cols-3 lg:grid-cols-2 gap-6">
                     {vesselList.map(vessel => {
@@ -88,21 +190,13 @@ export default function FleetMasterPage() {
                                     </span>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-4 mt-2 p-4 bg-slate-50/50 rounded-2xl border border-slate-100">
+                                <div className="grid grid-cols-3 gap-4 mt-2 p-4 bg-slate-50/50 rounded-2xl border border-slate-100">
                                     <div className="flex flex-col gap-1.5">
                                         <div className="flex items-center gap-1.5 text-slate-400 text-[12px] font-bold uppercase tracking-wide">
                                             <Gauge size={14} /> Speed
                                         </div>
                                         <span className="text-[15px] font-bold text-slate-700">
                                             {liveInfo ? `${liveInfo.speed.toFixed(1)} kts` : '--'}
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col gap-1.5">
-                                        <div className="flex items-center gap-1.5 text-slate-400 text-[12px] font-bold uppercase tracking-wide">
-                                            <Droplets size={14} /> Fuel
-                                        </div>
-                                        <span className="text-[15px] font-bold text-slate-700">
-                                            {liveInfo ? `${liveInfo.fuelLevel}%` : '--'}
                                         </span>
                                     </div>
                                     <div className="flex flex-col gap-1.5">

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Route, Search, Filter, Download, ArrowRight, MapPin, Clock, Ship } from 'lucide-react';
 import { reverseGeocode, calculateDistance, formatDuration } from '@/lib/geocoding';
 import TripHistoryFilterBar from '@/components/trips/TripHistoryFilterBar';
+import { getApiUrl } from '@/lib/config';
 
 const TripRow = ({ trip, sequenceId, onClick }: { trip: any, sequenceId: string, onClick: () => void }) => {
     const [startLocation, setStartLocation] = useState<string>('Loading...');
@@ -84,7 +85,7 @@ export default function TripHistoryPage() {
     const fetchTrips = useCallback(async () => {
         setLoading(true);
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             
             const params = new URLSearchParams();
             if (startDate) params.append('startDate', startDate);

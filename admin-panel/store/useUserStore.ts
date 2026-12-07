@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { getApiUrl } from '../lib/config';
 
 export interface UserProfile {
     id: string;
@@ -29,7 +30,7 @@ export const useUserStore = create<UserState>((set) => ({
     fetchProfile: async () => {
         set({ isLoading: true, error: null });
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             const res = await fetch(`${apiURL}/users/profile`);
             if (!res.ok) throw new Error('Failed to fetch profile');
             const data = await res.json();
@@ -42,7 +43,7 @@ export const useUserStore = create<UserState>((set) => ({
     updateProfile: async (data: Partial<UserProfile>) => {
         set({ isLoading: true, error: null });
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             const res = await fetch(`${apiURL}/users/profile`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },

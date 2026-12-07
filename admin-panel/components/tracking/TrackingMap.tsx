@@ -5,6 +5,7 @@ import * as maptilersdk from '@maptiler/sdk';
 import "@maptiler/sdk/dist/maptiler-sdk.css";
 import { useVesselStore } from '../../store/useVesselStore';
 import { useThemeStore } from '../../store/useThemeStore';
+import { getMapStyle, getMapTilerKey } from '../../lib/config';
 
 interface TrackingMapProps {
     className?: string;
@@ -21,28 +22,22 @@ export const TrackingMap = ({ className }: TrackingMapProps) => {
     const activeEmergency = useVesselStore((state) => state.activeEmergency);
     const { theme } = useThemeStore();
 
+    const centeredOnce = useRef(false);
+
     useEffect(() => {
         if (!mapContainer.current) return;
         if (map.current) return;
 
-        const apiKey = process.env.NEXT_PUBLIC_MAPTILER_API_KEY || '1ewpYZtt28SC1GBtFVuV';
-        if (!apiKey) {
-            console.error("MapTiler API Key is missing!");
-            return;
+        const apiKey = getMapTilerKey();
+        if (apiKey) {
+            maptilersdk.config.apiKey = apiKey;
         }
 
-        maptilersdk.config.apiKey = apiKey;
-
-        console.log("📍 TrackingMap: Initializing with API Key:", apiKey.substring(0, 5) + "...");
-
         try {
-            const styleUrl = `https://api.maptiler.com/maps/streets-v2/style.json?key=${apiKey}`;
-            console.log("🗺️ TrackingMap: Using Style URL:", styleUrl);
-
             map.current = new maptilersdk.Map({
                 container: mapContainer.current,
-                style: 'streets-v2',
-                center: [67.0011, 24.8607],
+                style: getMapStyle() as any,
+                center: [0, 0],
                 zoom: 2,
                 navigationControl: true,
                 terrainControl: true,
@@ -212,6 +207,15 @@ export const TrackingMap = ({ className }: TrackingMapProps) => {
 
                 el.addEventListener('click', () => selectVessel(vesselId));
                 markers.current[vesselId] = marker;
+
+                if (!centeredOnce.current && map.current) {
+                    const lng = position.location?.lng ?? position.longitude;
+                    const lat = position.location?.lat ?? position.latitude;
+                    if (lng != null && lat != null) {
+                        map.current.flyTo({ center: [lng, lat], zoom: 11 });
+                        centeredOnce.current = true;
+                    }
+                }
             } else {
                 marker.setLngLat([
                     position.location?.lng ?? position.longitude ?? 0,

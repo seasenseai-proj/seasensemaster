@@ -1,307 +1,280 @@
-import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  TextInput, 
-  StyleSheet, 
-  SafeAreaView, 
-  ScrollView 
+import React from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
 } from 'react-native';
-import { 
-  ArrowLeft, 
-  Layers, 
-  Download, 
-  Lock, 
-  CheckCircle2,
-  Sliders
-} from 'lucide-react-native';
-import { CaptainProfile, storageService } from '../services/storageService';
+import { Languages, Layers, Info } from 'lucide-react-native';
+import { Language, translations } from '../i18n/translations';
+import { MapLayerStyle } from '../services/storageService';
 
 interface SettingsScreenProps {
-  profile: CaptainProfile;
-  onBack: () => void;
-  onUpdatePin: (newPin: string) => void;
-  isNightVision?: boolean;
-  onToggleNightVision?: () => void;
+  lang: Language;
+  onChangeLanguage: (lang: Language) => void;
+  mapStyle: MapLayerStyle;
+  onChangeMapStyle: (style: MapLayerStyle) => void;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
-  profile,
-  onBack,
-  onUpdatePin
+  lang,
+  onChangeLanguage,
+  mapStyle,
+  onChangeMapStyle,
 }) => {
-  const [cacheProgress, setCacheProgress] = useState(100);
-  const [isCaching, setIsCaching] = useState(false);
-  const [newPin, setNewPin] = useState('');
-  const [pinSuccess, setPinSuccess] = useState(false);
-
-  const handlePreCache = () => {
-    setIsCaching(true);
-    setCacheProgress(20);
-    const interval = setInterval(() => {
-      setCacheProgress((p) => {
-        if (p >= 100) {
-          clearInterval(interval);
-          setIsCaching(false);
-          return 100;
-        }
-        return p + 25;
-      });
-    }, 250);
-  };
-
-  const handleSavePin = async () => {
-    if (newPin.length === 4) {
-      const updated = { ...profile, pin: newPin };
-      await storageService.saveProfile(updated);
-      onUpdatePin(newPin);
-      setPinSuccess(true);
-      setNewPin('');
-      setTimeout(() => setPinSuccess(false), 3000);
-    }
-  };
+  const t = translations[lang];
+  const isUr = lang === 'ur';
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        
-        {/* Navigation Bar (Sharp Edges) */}
-        <View style={styles.navBar}>
-          <TouchableOpacity onPress={onBack} style={styles.backButton}>
-            <ArrowLeft size={18} color="#0f172a" />
-            <Text style={styles.backText}>Back to Cockpit</Text>
-          </TouchableOpacity>
-          <Text style={styles.versionText}>SEASENSE V1.0</Text>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Text style={[styles.pageTitle, isUr && styles.rtlText]}>{t.settingsTitle}</Text>
+
+      {/* Language Switcher */}
+      <View style={styles.card}>
+        <View style={[styles.cardHeader, isUr && styles.rtlRow]}>
+          <View style={styles.iconBox}>
+            <Languages size={18} color="#0284c7" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, isUr && styles.rtlText]}>
+              {t.langSectionTitle}
+            </Text>
+            <Text style={[styles.cardDesc, isUr && styles.rtlText]}>
+              {t.langSectionDesc}
+            </Text>
+          </View>
         </View>
 
-        <Text style={styles.pageTitle}>Offshore Navigation Settings</Text>
-
-        {/* Section 1: Offline Nautical Charts & MapTiler (Sharp Edges) */}
-        <View style={styles.cardBox}>
-          <View style={styles.cardHeader}>
-            <Layers size={18} color="#0284c7" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>MapTiler Nautical Marine Tiles</Text>
-              <Text style={styles.cardSubtitle}>Key: 1ewpYZtt... • Daylight Streets & Bathymetry</Text>
-            </View>
-            <View style={styles.readyBadge}>
-              <Text style={styles.readyBadgeText}>Active & Cached</Text>
-            </View>
-          </View>
-
-          {/* Progress bar (Zero Round Edges) */}
-          <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${cacheProgress}%` }]} />
-          </View>
+        <View style={styles.segmentRow}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => onChangeLanguage('en')}
+            style={[styles.segmentBtn, lang === 'en' && styles.segmentBtnActive]}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                lang === 'en' && styles.segmentTextActive,
+              ]}
+            >
+              {t.langNameEn}
+            </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={handlePreCache}
-            disabled={isCaching}
-            style={styles.actionButton}
+            activeOpacity={0.8}
+            onPress={() => onChangeLanguage('ur')}
+            style={[styles.segmentBtn, lang === 'ur' && styles.segmentBtnActive]}
           >
-            <Download size={15} color="#ffffff" />
-            <Text style={styles.actionButtonText}>
-              {isCaching ? `Caching ${cacheProgress}%...` : 'Re-Cache MapTiler Offline Tiles (48h Zone)'}
+            <Text
+              style={[
+                styles.segmentText,
+                lang === 'ur' && styles.segmentTextActive,
+              ]}
+            >
+              {t.langNameUr}
             </Text>
           </TouchableOpacity>
         </View>
+      </View>
 
-        {/* Section 2: Update 4-Digit PIN (Sharp Edges) */}
-        <View style={styles.cardBox}>
-          <View style={styles.cardHeader}>
-            <Lock size={18} color="#0f172a" />
-            <View>
-              <Text style={styles.cardTitle}>Update 4-Digit Master PIN</Text>
-              <Text style={styles.cardSubtitle}>Current Active PIN: {profile.pin}</Text>
-            </View>
+      {/* Map Style Switcher */}
+      <View style={styles.card}>
+        <View style={[styles.cardHeader, isUr && styles.rtlRow]}>
+          <View style={styles.iconBox}>
+            <Layers size={18} color="#0284c7" />
           </View>
-
-          <View style={styles.pinFormRow}>
-            <TextInput
-              secureTextEntry
-              maxLength={4}
-              value={newPin}
-              onChangeText={setNewPin}
-              placeholder="NEW PIN"
-              placeholderTextColor="#94a3b8"
-              keyboardType="number-pad"
-              style={styles.pinInput}
-            />
-            <TouchableOpacity
-              onPress={handleSavePin}
-              disabled={newPin.length !== 4}
-              style={[
-                styles.savePinBtn,
-                newPin.length === 4 && styles.savePinBtnActive
-              ]}
-            >
-              <Text style={styles.savePinText}>UPDATE</Text>
-            </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, isUr && styles.rtlText]}>
+              {t.mapSectionTitle}
+            </Text>
           </View>
-
-          {pinSuccess && (
-            <Text style={styles.successText}>✓ Master PIN updated successfully</Text>
-          )}
         </View>
 
-      </ScrollView>
-    </SafeAreaView>
+        <View style={styles.segmentRow}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => onChangeMapStyle('daylight')}
+            style={[styles.segmentBtn, mapStyle === 'daylight' && styles.segmentBtnActive]}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                mapStyle === 'daylight' && styles.segmentTextActive,
+              ]}
+            >
+              {t.mapDaylight}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => onChangeMapStyle('ocean')}
+            style={[styles.segmentBtn, mapStyle === 'ocean' && styles.segmentBtnActive]}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                mapStyle === 'ocean' && styles.segmentTextActive,
+              ]}
+            >
+              {t.mapOcean}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Architecture / How It Works */}
+      <View style={styles.infoCard}>
+        <View style={[styles.cardHeader, isUr && styles.rtlRow]}>
+          <Info size={18} color="#0369a1" />
+          <Text style={[styles.infoTitle, isUr && styles.rtlText]}>
+            {t.architectureNoteTitle}
+          </Text>
+        </View>
+        <Text style={[styles.infoBody, isUr && styles.rtlText]}>
+          {t.architectureNoteBody}
+        </Text>
+      </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff'
+    backgroundColor: '#f1f5f9',
   },
   content: {
     padding: 16,
-    paddingBottom: 110
-  },
-  navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    paddingBottom: 10,
-    borderBottomWidth: 2,
-    borderBottomColor: '#0f172a'
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
-  backText: {
-    color: '#0f172a',
-    fontSize: 11,
-    fontWeight: '800',
-    textTransform: 'uppercase'
-  },
-  versionText: {
-    color: '#64748b',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.5
+    paddingBottom: 120,
   },
   pageTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '900',
     color: '#0f172a',
-    letterSpacing: 0.5,
-    marginBottom: 14
+    marginBottom: 14,
   },
-  cardBox: {
+  card: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    borderRadius: 20,
+    borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10
+    gap: 10,
+    marginBottom: 12,
   },
-  cardTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0f172a'
-  },
-  cardSubtitle: {
-    fontSize: 10,
-    color: '#64748b',
-    fontWeight: '600',
-    marginTop: 1
-  },
-  readyBadge: {
-    backgroundColor: '#ecfdf5',
-    borderWidth: 1,
-    borderColor: '#a7f3d0',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10
-  },
-  readyBadgeText: {
-    color: '#059669',
-    fontSize: 9,
-    fontWeight: '800'
-  },
-  progressBarBg: {
-    height: 6,
-    backgroundColor: '#f1f5f9',
-    borderRadius: 3,
-    marginVertical: 12,
-    overflow: 'hidden'
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: '#10b981',
-    borderRadius: 3
-  },
-  actionButton: {
-    backgroundColor: '#2563eb',
-    borderRadius: 14,
-    flexDirection: 'row',
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#e0f2fe',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 11,
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3
   },
-  actionButtonText: {
-    color: '#ffffff',
+  cardTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  cardDesc: {
     fontSize: 11,
-    fontWeight: '800'
+    color: '#64748b',
+    marginTop: 2,
   },
-  pinFormRow: {
+  segmentRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 12
+    gap: 8,
   },
-  pinInput: {
+  segmentBtn: {
     flex: 1,
-    height: 46,
-    backgroundColor: '#f8fafc',
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    color: '#0f172a',
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 4
-  },
-  savePinBtn: {
-    width: 90,
-    backgroundColor: '#94a3b8',
-    borderRadius: 14,
     alignItems: 'center',
-    justifyContent: 'center'
   },
-  savePinBtnActive: {
-    backgroundColor: '#2563eb'
+  segmentBtnActive: {
+    backgroundColor: '#0284c7',
+    borderColor: '#0284c7',
   },
-  savePinText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '900'
-  },
-  successText: {
-    color: '#059669',
-    fontSize: 11,
+  segmentText: {
+    fontSize: 13,
     fontWeight: '800',
-    marginTop: 8
-  }
+    color: '#475569',
+  },
+  segmentTextActive: {
+    color: '#ffffff',
+  },
+  inputLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#64748b',
+    marginBottom: 6,
+  },
+  input: {
+    height: 44,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0f172a',
+    marginBottom: 10,
+  },
+  saveBtn: {
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  infoCard: {
+    backgroundColor: '#e0f2fe',
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+    borderRadius: 16,
+    padding: 16,
+  },
+  infoTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#0c4a6e',
+  },
+  infoBody: {
+    fontSize: 12,
+    color: '#0369a1',
+    lineHeight: 20,
+    fontWeight: '600',
+  },
+  rtlRow: {
+    flexDirection: 'row-reverse',
+  },
+  rtlText: {
+    textAlign: 'right',
+  },
 });

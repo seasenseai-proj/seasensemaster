@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RTTooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, LineChart, Line, Legend } from 'recharts';
 import { BarChart3, Activity, PieChart as PieChartIcon, Gauge, Navigation, Zap, Route, Loader2, Info } from 'lucide-react';
+import { getApiUrl } from '../../lib/config';
 
 const InfoTooltip = ({ text }: { text: string }) => (
     <div className="relative group flex items-center">
@@ -21,7 +22,8 @@ export default function AnalyticsHubPage() {
     useEffect(() => {
         const fetchAnalytics = async () => {
             try {
-                const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+                const apiURL = getApiUrl();
+                if (!apiURL) return;
                 const res = await fetch(`${apiURL}/vessels/analytics/fleet-overview`);
                 const result = await res.json();
                 setData(result);

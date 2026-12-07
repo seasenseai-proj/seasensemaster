@@ -1,8 +1,10 @@
 {
   "extends": "expo/tsconfig.base.json",
   "compilerOptions": {
+    "ignoreDeprecations": "6.0",
     "baseUrl": ".",
     "strict": true,
+    "types": ["jest", "node"],
     "jsx": "react-native",
     "esModuleInterop": true,
     "skipLibCheck": true,

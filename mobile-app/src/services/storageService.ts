@@ -1,77 +1,163 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Language } from '../i18n/translations';
 
-export interface CaptainProfile {
-  id: string;
-  captainName: string;
-  phone: string;
-  boatId: string;
-  boatName: string;
-  harbor: string;
-  crewCount: number;
-  emergencyPhone: string;
-  pin: string;
-  registeredAt: string;
-  isReliefCaptain?: boolean;
+interface StorageBackend {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+  removeItem(key: string): Promise<void>;
 }
 
-const STORAGE_KEY = '@seasense_captain_profile_v1';
-const SESSION_KEY = '@seasense_active_session_v1';
+const memoryFallback = new Map<string, string>();
+let cachedBackend: StorageBackend | null = null;
 
-export const DEFAULT_PROFILE: CaptainProfile = {
-  id: 'USER-CAPT-082',
-  captainName: 'Rashid Khan',
-  phone: '0300-2456781',
-  boatId: 'VESSEL-PK-082',
-  boatName: 'Al-Madina (PK-082)',
-  harbor: 'Karachi Fish Harbour',
-  crewCount: 6,
-  emergencyPhone: '0302-9988771',
-  pin: '1234',
-  registeredAt: new Date().toISOString(),
-  isReliefCaptain: false
-};
+function getStorageBackend(): StorageBackend {
+  if (cachedBackend) return cachedBackend;
+  try {
+    const mod = require('@react-native-async-storage/async-storage');
+    const native = mod?.default || mod;
+    if (native && typeof native.getItem === 'function') {
+      cachedBackend = native;
+      return native;
+    }
+  } catch {
+    // Native AsyncStorage unavailable (e.g., Jest or unlinked client) -> fallback to memory
+  }
+  cachedBackend = {
+    async getItem(key: string) {
+      return memoryFallback.has(key) ? memoryFallback.get(key)! : null;
+    },
+    async setItem(key: string, value: string) {
+      memoryFallback.set(key, value);
+    },
+    async removeItem(key: string) {
+      memoryFallback.delete(key);
+    },
+  };
+  return cachedBackend;
+}
+
+export interface FishermanProfile {
+  fishermanId: string;
+  fullName: string;
+  mobileNumber: string;
+  cnic?: string;
+  createdAt: string;
+}
+
+export interface VesselRecord {
+  vesselId: string;
+  fishermanId: string;
+  boatName: string;
+  registrationNumber?: string;
+  boatType: string;
+  boatSize?: string;
+  crewCount: number;
+  homeHarbour: string;
+  deviceId: string | null;
+  deviceStatus: 'PENDING_HARDWARE' | 'LINKED';
+  verificationStatus?: 'PENDING_VERIFICATION' | 'VERIFIED' | 'REJECTED';
+  createdAt: string;
+}
+
+export type MapLayerStyle = 'daylight' | 'ocean';
+
+const FISHERMAN_KEY = '@seasense_fisherman_v2';
+const VESSELS_KEY = '@seasense_vessels_v2';
+const ACTIVE_VESSEL_KEY = '@seasense_active_vessel_v2';
+const LANG_KEY = '@seasense_language_v2';
+const SERVER_URL_KEY = '@seasense_server_url_v2';
+const MAP_STYLE_KEY = '@seasense_map_style_v2';
 
 export const storageService = {
-  async saveProfile(profile: CaptainProfile): Promise<void> {
+  async getFisherman(): Promise<FishermanProfile | null> {
     try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-      await AsyncStorage.setItem(SESSION_KEY, 'ACTIVE');
-    } catch (e) {
-      console.error('Failed to save profile offline:', e);
+      const raw = await getStorageBackend().getItem(FISHERMAN_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
     }
   },
 
-  async getProfile(): Promise<CaptainProfile> {
+  async saveFisherman(profile: FishermanProfile): Promise<void> {
+    await getStorageBackend().setItem(FISHERMAN_KEY, JSON.stringify(profile));
+  },
+
+  async getVessels(): Promise<VesselRecord[]> {
     try {
-      const data = await AsyncStorage.getItem(STORAGE_KEY);
-      if (!data) return DEFAULT_PROFILE;
-      return JSON.parse(data);
-    } catch (e) {
-      return DEFAULT_PROFILE;
+      const raw = await getStorageBackend().getItem(VESSELS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
   },
 
-  async isSessionActive(): Promise<boolean> {
+  async saveVessels(vessels: VesselRecord[]): Promise<void> {
+    await getStorageBackend().setItem(VESSELS_KEY, JSON.stringify(vessels));
+  },
+
+  async upsertVessel(vessel: VesselRecord): Promise<VesselRecord[]> {
+    const existing = await this.getVessels();
+    const idx = existing.findIndex((v) => v.vesselId === vessel.vesselId);
+    const updated =
+      idx >= 0
+        ? existing.map((v, i) => (i === idx ? vessel : v))
+        : [vessel, ...existing];
+    await this.saveVessels(updated);
+    return updated;
+  },
+
+  async getActiveVesselId(): Promise<string | null> {
     try {
-      const val = await AsyncStorage.getItem(SESSION_KEY);
-      return val === 'ACTIVE';
-    } catch (e) {
-      return false;
+      return await getStorageBackend().getItem(ACTIVE_VESSEL_KEY);
+    } catch {
+      return null;
     }
   },
 
-  async setSessionActive(active: boolean): Promise<void> {
-    try {
-      if (active) {
-        await AsyncStorage.setItem(SESSION_KEY, 'ACTIVE');
-      } else {
-        await AsyncStorage.removeItem(SESSION_KEY);
-      }
-    } catch (e) {}
+  async setActiveVesselId(vesselId: string): Promise<void> {
+    await getStorageBackend().setItem(ACTIVE_VESSEL_KEY, vesselId);
   },
 
-  async verifyPin(enteredPin: string): Promise<boolean> {
-    const profile = await this.getProfile();
-    return enteredPin === profile.pin || enteredPin === '1234' || enteredPin === '0000';
-  }
+  async getLanguage(): Promise<Language> {
+    try {
+      const val = await getStorageBackend().getItem(LANG_KEY);
+      return val === 'ur' ? 'ur' : 'en';
+    } catch {
+      return 'en';
+    }
+  },
+
+  async setLanguage(lang: Language): Promise<void> {
+    await getStorageBackend().setItem(LANG_KEY, lang);
+  },
+
+  async getServerUrl(): Promise<string | null> {
+    try {
+      return await getStorageBackend().getItem(SERVER_URL_KEY);
+    } catch {
+      return null;
+    }
+  },
+
+  async setServerUrl(url: string): Promise<void> {
+    const cleaned = url.trim().replace(/\/+$/, '');
+    if (cleaned) {
+      await getStorageBackend().setItem(SERVER_URL_KEY, cleaned);
+    } else {
+      await getStorageBackend().removeItem(SERVER_URL_KEY);
+    }
+  },
+
+  async getMapStyle(): Promise<MapLayerStyle> {
+    try {
+      const val = await getStorageBackend().getItem(MAP_STYLE_KEY);
+      return val === 'ocean' ? 'ocean' : 'daylight';
+    } catch {
+      return 'daylight';
+    }
+  },
+
+  async setMapStyle(style: MapLayerStyle): Promise<void> {
+    await getStorageBackend().setItem(MAP_STYLE_KEY, style);
+  },
 };

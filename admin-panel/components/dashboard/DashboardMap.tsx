@@ -2,29 +2,33 @@ import React, { useEffect, useRef } from 'react';
 import * as maptilersdk from '@maptiler/sdk';
 import "@maptiler/sdk/dist/maptiler-sdk.css";
 import { useVesselStore } from '../../store/useVesselStore';
-
-const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_API_KEY || '1ewpYZtt28SC1GBtFVuV';
+import { getIngestionUrl, getMapStyle, getMapTilerKey } from '../../lib/config';
 
 export default function DashboardMap() {
     const mapContainer = useRef<HTMLDivElement>(null);
     const map = useRef<maptilersdk.Map | null>(null);
     const markersRef = useRef<{ [id: string]: maptilersdk.Marker }>({});
 
-    // Read live positions from the store
+    // Read live positions and vessels from the store
+    const vessels = useVesselStore((state) => state.vessels);
     const livePositions = useVesselStore((state) => state.livePositions);
 
+
+    const centeredOnce = useRef(false);
 
     useEffect(() => {
         if (map.current || !mapContainer.current) return; // Initialize map only once
 
-        maptilersdk.config.apiKey = MAPTILER_KEY;
+        const key = getMapTilerKey();
+        if (key) {
+            maptilersdk.config.apiKey = key;
+        }
 
         map.current = new maptilersdk.Map({
             container: mapContainer.current as HTMLDivElement,
-            // Using the ultra-clean Data Visualization Light style for a premium light-themed dashboard
-            style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`,
-            center: [67.0011, 24.8607], // Centered at Karachi
-            zoom: 11,
+            style: getMapStyle() as any,
+            center: [0, 0],
+            zoom: 2,
             dragPan: true,
             scrollZoom: true,
             boxZoom: true,
@@ -86,33 +90,40 @@ export default function DashboardMap() {
             if (!map.current) return;
 
             try {
-                // 1. Fetch Breadcrumb Trail
-                const trailRes = await fetch('http://localhost:3000/api/gps/trail', { cache: 'no-store' });
+                const ingestionBase = getIngestionUrl();
+                if (!ingestionBase) return;
+                // 1. Fetch Breadcrumb Trail strictly for verified & connected vessels
+                const trailRes = await fetch(`${ingestionBase}/api/gps/trail?verified_only=1`, { cache: 'no-store' });
                 if (trailRes.ok) {
                     const trailData = await trailRes.json();
-                    if (trailData.trail && trailData.trail.length > 1) {
-                        const coordinates = trailData.trail.map((p: any) => [p.lng, p.lat]);
-                        const source = map.current.getSource('vessel-trail-source') as maptilersdk.GeoJSONSource;
-                        if (source) {
-                            source.setData({
-                                type: 'Feature',
-                                properties: {},
-                                geometry: {
-                                    type: 'LineString',
-                                    coordinates
-                                }
-                            });
-                        }
+                    const coordinates =
+                        trailData.trail && trailData.trail.length > 1
+                            ? trailData.trail.map((p: any) => [p.lng, p.lat])
+                            : [];
+                    const source = map.current.getSource('vessel-trail-source') as maptilersdk.GeoJSONSource;
+                    if (source) {
+                        source.setData({
+                            type: 'Feature',
+                            properties: {},
+                            geometry: {
+                                type: 'LineString',
+                                coordinates
+                            }
+                        });
                     }
                 }
 
                 // 2. Fetch SOS Alerts
-                const sosRes = await fetch('http://localhost:3000/api/gps/sos', { cache: 'no-store' });
+                const sosRes = await fetch(`${ingestionBase}/api/gps/sos`, { cache: 'no-store' });
                 if (sosRes.ok) {
                     const sosData = await sosRes.json();
                     const activeAlert = sosData.alerts?.find((a: any) => !a.acknowledged) || sosData.alerts?.[0];
 
-                    if (activeAlert) {
+                    if (activeAlert && activeAlert.latitude != null && activeAlert.longitude != null) {
+                        if (!centeredOnce.current && map.current) {
+                            map.current.flyTo({ center: [activeAlert.longitude, activeAlert.latitude], zoom: 11 });
+                            centeredOnce.current = true;
+                        }
                         if (!sosMarkerRef.current) {
                             const el = document.createElement('div');
                             el.className = 'sos-beacon-marker z-50 cursor-pointer';
@@ -162,19 +173,22 @@ export default function DashboardMap() {
     useEffect(() => {
         if (!map.current) return;
 
-        // Filter for active vessels only
-        const activeVesselUpdates = Object.values(livePositions).filter(v => v.status?.toUpperCase() === 'ACTIVE');
-        const activeIds = new Set(activeVesselUpdates.map(v => v.vesselId));
+        // Filter for live/active vessels (exclude offline only)
+        const activeVesselUpdates = Object.values(livePositions).filter(
+            (v) => v.status?.toUpperCase() !== 'OFFLINE'
+        );
+        const activeIds = new Set(activeVesselUpdates.map((v) => v.vesselId));
 
         activeVesselUpdates.forEach((vesselData) => {
             const { vesselId, location, status } = vesselData;
+            const vesselName = vessels[vesselId]?.name || `Vessel ${vesselId}`;
             
             const lat = location?.lat ?? vesselData.latitude;
             const lng = location?.lng ?? vesselData.longitude;
             
             if (lat === undefined || lng === undefined) return;
             
-            const displayStatus = 'ACTIVE';
+            const displayStatus = (status || 'ACTIVE').toUpperCase();
             const imgFilterClass = 'opacity-95 hover:opacity-100 transition-opacity';
 
             if (markersRef.current[vesselId]) {
@@ -194,7 +208,7 @@ export default function DashboardMap() {
                 // Update popup
                 const popup = marker.getPopup();
                 if (popup) {
-                    popup.setHTML(`<strong>Vessel ${vesselId}</strong><br/>Status: ${displayStatus}<br/>Speed: ${vesselData.speed_kmh || vesselData.speed || 0} kn`);
+                    popup.setHTML(`<strong>${vesselName}</strong><br/>Status: ${displayStatus}<br/>Speed: ${vesselData.speed_kmh || vesselData.speed || 0} kn`);
                 }
             } else {
                 const el = document.createElement('div');
@@ -225,12 +239,16 @@ export default function DashboardMap() {
                     .setLngLat([lng, lat])
                     .setPopup(
                         new maptilersdk.Popup({ offset: 25 }).setHTML(
-                            `<strong>Vessel ${vesselId}</strong><br/>Status: ${displayStatus}<br/>Speed: ${vesselData.speed_kmh || vesselData.speed || 0} kn`
+                            `<strong>${vesselName}</strong><br/>Status: ${displayStatus}<br/>Speed: ${vesselData.speed_kmh || vesselData.speed || 0} kn`
                         )
                     )
                     .addTo(map.current!);
-                
+
                 markersRef.current[vesselId] = newMarker;
+                if (!centeredOnce.current && map.current) {
+                    map.current.flyTo({ center: [lng, lat], zoom: 11 });
+                    centeredOnce.current = true;
+                }
             }
 
         });
@@ -243,7 +261,7 @@ export default function DashboardMap() {
             }
         });
 
-    }, [livePositions]);
+    }, [livePositions, vessels]);
 
     // Handle map movement to prevent marker drifting during pan/zoom
     useEffect(() => {

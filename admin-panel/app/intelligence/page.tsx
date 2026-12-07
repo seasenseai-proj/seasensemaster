@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RTTooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, Legend } from 'recharts';
 import { Loader2, Wind, Waves, Compass, Thermometer, Droplets, AlertTriangle, Activity, ShieldCheck, Clock, Navigation, Info } from 'lucide-react';
+import { getApiUrl } from '@/lib/config';
 
 const InfoTooltip = ({ text }: { text: string }) => (
     <div className="relative group flex items-center">
@@ -62,7 +63,7 @@ export default function MarineIntelligencePage() {
     useEffect(() => {
         const fetchIntelligence = async () => {
             try {
-                const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+                const apiURL = getApiUrl();
                 const res = await fetch(`${apiURL}/weather/analytics`);
                 if (!res.ok) throw new Error("Failed to fetch weather data");
                 const result = await res.json();

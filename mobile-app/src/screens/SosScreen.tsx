@@ -5,102 +5,115 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Linking,
-  Platform,
-  useWindowDimensions
 } from 'react-native';
-import {
-  ShieldAlert,
-  Radio,
-  PhoneCall,
-  AlertTriangle,
-  LifeBuoy,
-  Anchor,
-  Users,
-  Compass
-} from 'lucide-react-native';
-import { CaptainProfile } from '../services/storageService';
+import { ShieldAlert, Radio, ArrowLeft } from 'lucide-react-native';
+import { Language, translations } from '../i18n/translations';
+import { VesselRecord } from '../services/storageService';
 import { EmergencySosButton } from '../components/EmergencySosButton';
 
 interface SosScreenProps {
-  profile: CaptainProfile;
-  latitude: number;
-  longitude: number;
+  vessel: VesselRecord;
+  latitude: number | null;
+  longitude: number | null;
+  lang: Language;
   onTriggerSos: (type?: string) => void;
-  isNightVision?: boolean;
+  onBack: () => void;
 }
 
 export const SosScreen: React.FC<SosScreenProps> = ({
-  profile,
+  vessel,
   latitude,
   longitude,
-  onTriggerSos
+  lang,
+  onTriggerSos,
+  onBack,
 }) => {
+  const t = translations[lang];
+  const isUr = lang === 'ur';
   const [selectedSosType, setSelectedSosType] = useState('ENGINE_FAILURE');
-  const { width } = useWindowDimensions();
 
   const distressTypes = [
-    { id: 'ENGINE_FAILURE', label: 'Engine / Prop Breakdown', icon: '⚙️' },
-    { id: 'MEDICAL', label: 'Crew Medical Emergency', icon: '🩺' },
-    { id: 'HULL_BREACH', label: 'Taking Water / Hull Breach', icon: '🌊' },
-    { id: 'MAN_OVERBOARD', label: 'Man Overboard (MOB)', icon: '🛟' }
+    { id: 'ENGINE_FAILURE', label: t.reasonEngine, icon: '⚙️' },
+    { id: 'MEDICAL', label: t.reasonMedical, icon: '🩺' },
+    { id: 'HULL_BREACH', label: t.reasonHull, icon: '🌊' },
+    { id: 'MAN_OVERBOARD', label: t.reasonMob, icon: '🛟' },
   ];
 
-  const handleCallCoastGuard = () => {
-    Linking.openURL('tel:112'); // Maritime emergency dispatch
-  };
-
-  const handleCallNextOfKin = () => {
-    if (profile.emergencyPhone) {
-      Linking.openURL(`tel:${profile.emergencyPhone}`);
-    }
-  };
+  const hasFix = latitude !== null && longitude !== null;
 
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: 120 }]}
+      contentContainerStyle={styles.content}
     >
-      {/* HEADER BANNER (Sharp Edges) */}
-      <View style={styles.headerBanner}>
+      {/* Back Navigation */}
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={onBack}
+        style={[styles.backBtn, isUr && styles.rtlRow]}
+      >
+        <ArrowLeft size={16} color="#0f172a" />
+        <Text style={styles.backText}>{t.backToMap}</Text>
+      </TouchableOpacity>
+
+      {/* Header Banner */}
+      <View style={[styles.headerBanner, isUr && styles.rtlRow]}>
         <View style={styles.sosBadge}>
-          <ShieldAlert size={28} color="#ffffff" strokeWidth={2.4} />
+          <ShieldAlert size={26} color="#ffffff" strokeWidth={2.4} />
         </View>
-        <View style={styles.headerTextCol}>
-          <Text style={styles.bannerTitle}>DISTRESS BEACON CENTER</Text>
-          <Text style={styles.bannerSub}>Direct MRCC & Office Dispatch Link</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.bannerTitle, isUr && styles.rtlText]}>
+            {t.sosBannerTitle}
+          </Text>
+          <Text style={[styles.bannerSub, isUr && styles.rtlText]}>
+            {t.sosBannerSub}
+          </Text>
         </View>
       </View>
 
-      {/* EMERGENCY SATELLITE POSITION CARD (Sharp Edges) */}
+      {/* Current Position & Boat Meta */}
       <View style={styles.positionCard}>
-        <View style={styles.cardHeaderRow}>
+        <View style={[styles.cardHeaderRow, isUr && styles.rtlRow]}>
           <Radio size={16} color="#0284c7" />
-          <Text style={styles.cardHeaderTitle}>BROADCAST SATELLITE FIX</Text>
+          <Text style={styles.cardHeaderTitle}>{t.sosFixTitle}</Text>
         </View>
 
-        <Text style={styles.coordsValue}>
-          {latitude.toFixed(4)}° N, {longitude.toFixed(4)}° E
-        </Text>
+        {hasFix ? (
+          <Text style={styles.coordsValue}>
+            {latitude.toFixed(4)}° N, {longitude.toFixed(4)}° E
+          </Text>
+        ) : (
+          <Text style={[styles.noFixText, isUr && styles.rtlText]}>
+            {t.sosNoGpsFix}
+          </Text>
+        )}
 
         <View style={styles.vesselMetaRow}>
           <View style={styles.metaItem}>
-            <Text style={styles.metaLabel}>VESSEL</Text>
-            <Text style={styles.metaVal}>{profile.boatName}</Text>
+            <Text style={styles.metaLabel}>{t.sosVesselLabel}</Text>
+            <Text style={styles.metaVal} numberOfLines={1}>
+              {vessel.boatName}
+            </Text>
           </View>
           <View style={styles.metaItem}>
-            <Text style={styles.metaLabel}>REG ID</Text>
-            <Text style={styles.metaVal}>{profile.boatId}</Text>
+            <Text style={styles.metaLabel}>{t.hardwareDeviceLabel}</Text>
+            <Text style={styles.metaVal} numberOfLines={1}>
+              {vessel.deviceId || '—'}
+            </Text>
           </View>
           <View style={styles.metaItem}>
-            <Text style={styles.metaLabel}>CREW SOULS</Text>
-            <Text style={styles.metaVal}>{profile.crewCount} Onboard</Text>
+            <Text style={styles.metaLabel}>{t.sosCrewLabel}</Text>
+            <Text style={styles.metaVal}>
+              {vessel.crewCount} {t.sosSouls}
+            </Text>
           </View>
         </View>
       </View>
 
-      {/* NATURE OF DISTRESS SELECTOR (Sharp Edges) */}
-      <Text style={styles.sectionTitle}>SELECT DISTRESS REASON</Text>
+      {/* Emergency Type Selector */}
+      <Text style={[styles.sectionTitle, isUr && styles.rtlText]}>
+        {t.sosSelectReason}
+      </Text>
       <View style={styles.distressGrid}>
         {distressTypes.map((type) => {
           const isSelected = selectedSosType === type.id;
@@ -111,14 +124,16 @@ export const SosScreen: React.FC<SosScreenProps> = ({
               onPress={() => setSelectedSosType(type.id)}
               style={[
                 styles.distressCard,
-                isSelected && styles.distressCardSelected
+                isSelected && styles.distressCardSelected,
+                isUr && styles.rtlRow,
               ]}
             >
               <Text style={styles.distressIcon}>{type.icon}</Text>
               <Text
                 style={[
                   styles.distressLabel,
-                  isSelected && styles.distressLabelSelected
+                  isSelected && styles.distressLabelSelected,
+                  isUr && styles.rtlText,
                 ]}
               >
                 {type.label}
@@ -128,35 +143,13 @@ export const SosScreen: React.FC<SosScreenProps> = ({
         })}
       </View>
 
-      {/* SUITABLE POSITION: GIANT 3-SECOND HOLD DISTRESS TRIGGER (Sharp Edges) */}
+      {/* 2.5s Hold Trigger (auto-disables 3s after sending) */}
       <View style={styles.triggerWrapper}>
-        <Text style={styles.triggerHint}>
-          PRESS & HOLD FIRMLY FOR 3 SECONDS TO BROADCAST
-        </Text>
-        <EmergencySosButton onTrigger={() => onTriggerSos(selectedSosType)} />
-      </View>
-
-      {/* QUICK CALL SHORTCUTS (Sharp Edges) */}
-      <View style={styles.callsRow}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={handleCallCoastGuard}
-          style={styles.callBtnRed}
-        >
-          <PhoneCall size={18} color="#ffffff" />
-          <Text style={styles.callBtnText}>CALL MRCC 112</Text>
-        </TouchableOpacity>
-
-        {profile.emergencyPhone ? (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleCallNextOfKin}
-            style={styles.callBtnNavy}
-          >
-            <PhoneCall size={18} color="#0f172a" />
-            <Text style={styles.callBtnNavyText}>NEXT-OF-KIN</Text>
-          </TouchableOpacity>
-        ) : null}
+        <Text style={styles.triggerHint}>{t.sosHint}</Text>
+        <EmergencySosButton
+          lang={lang}
+          onTrigger={() => onTriggerSos(selectedSosType)}
+        />
       </View>
     </ScrollView>
   );
@@ -165,181 +158,170 @@ export const SosScreen: React.FC<SosScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff'
+    backgroundColor: '#f1f5f9',
   },
   content: {
     padding: 16,
-    paddingTop: Platform.OS === 'android' ? 16 : 48
+    paddingBottom: 110,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  backText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f172a',
   },
   headerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
     backgroundColor: '#fef2f2',
-    borderWidth: 2,
-    borderColor: '#dc2626',
-    borderRadius: 0, // NO ROUND EDGES
-    padding: 12,
-    marginBottom: 14
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
   },
   sosBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 0, // NO ROUND EDGES
+    width: 46,
+    height: 46,
+    borderRadius: 12,
     backgroundColor: '#dc2626',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10
-  },
-  headerTextCol: {
-    flex: 1
   },
   bannerTitle: {
     fontSize: 15,
     fontWeight: '900',
-    color: '#dc2626',
-    letterSpacing: 0.5
+    color: '#b91c1c',
   },
   bannerSub: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
     color: '#64748b',
-    marginTop: 1
+    marginTop: 2,
   },
   positionCard: {
     backgroundColor: '#ffffff',
-    borderWidth: 2,
-    borderColor: '#0f172a',
-    borderRadius: 0, // NO ROUND EDGES
-    padding: 14,
-    marginBottom: 16
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
   },
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 6
+    marginBottom: 8,
   },
   cardHeaderTitle: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#0f172a',
-    letterSpacing: 0.5
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#475569',
+    letterSpacing: 0.4,
   },
   coordsValue: {
     fontSize: 20,
     fontWeight: '900',
     color: '#0f172a',
-    letterSpacing: 0.5,
     fontVariant: ['tabular-nums'],
-    marginBottom: 10
+    marginBottom: 12,
+  },
+  noFixText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748b',
+    marginBottom: 12,
   },
   vesselMetaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    borderTopWidth: 2,
-    borderTopColor: '#e2e8f0',
-    paddingTop: 8
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    paddingTop: 10,
+    gap: 8,
   },
   metaItem: {
-    flex: 1
+    flex: 1,
   },
   metaLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#64748b',
-    letterSpacing: 0.4
+    color: '#94a3b8',
+    letterSpacing: 0.4,
   },
   metaVal: {
     fontSize: 12,
     fontWeight: '900',
     color: '#0284c7',
-    marginTop: 2
+    marginTop: 2,
   },
   sectionTitle: {
     fontSize: 11,
-    fontWeight: '900',
-    color: '#0f172a',
+    fontWeight: '800',
+    color: '#475569',
     letterSpacing: 0.5,
-    marginBottom: 8
+    marginBottom: 8,
   },
   distressGrid: {
-    gap: 6,
-    marginBottom: 18
+    gap: 8,
+    marginBottom: 20,
   },
   distressCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
     backgroundColor: '#ffffff',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 0, // NO ROUND EDGES
-    paddingVertical: 10,
-    paddingHorizontal: 12
+    borderRadius: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
   },
   distressCardSelected: {
     backgroundColor: '#fef2f2',
-    borderColor: '#dc2626'
+    borderColor: '#dc2626',
   },
   distressIcon: {
-    fontSize: 18,
-    marginRight: 10
+    fontSize: 20,
   },
   distressLabel: {
-    fontSize: 13,
+    flex: 1,
+    fontSize: 14,
     fontWeight: '700',
-    color: '#0f172a'
+    color: '#0f172a',
   },
   distressLabelSelected: {
-    color: '#dc2626',
-    fontWeight: '900'
+    color: '#b91c1c',
+    fontWeight: '900',
   },
   triggerWrapper: {
-    marginBottom: 16
+    marginTop: 4,
   },
   triggerHint: {
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '800',
     color: '#dc2626',
     textAlign: 'center',
-    letterSpacing: 0.5,
-    marginBottom: 8
+    marginBottom: 8,
+    letterSpacing: 0.4,
   },
-  callsRow: {
-    flexDirection: 'row',
-    gap: 10
+  rtlRow: {
+    flexDirection: 'row-reverse',
   },
-  callBtnRed: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#dc2626',
-    borderRadius: 0, // NO ROUND EDGES
-    paddingVertical: 12
+  rtlText: {
+    textAlign: 'right',
   },
-  callBtnText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: 0.4
-  },
-  callBtnNavy: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#ffffff',
-    borderWidth: 2,
-    borderColor: '#0f172a',
-    borderRadius: 0, // NO ROUND EDGES
-    paddingVertical: 12
-  },
-  callBtnNavyText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#0f172a',
-    letterSpacing: 0.4
-  }
 });

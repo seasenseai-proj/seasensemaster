@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RTTooltip, ResponsiveContainer, Legend } from 'recharts';
 import { AlertTriangle, MapPin, Activity, Clock, ShieldAlert, Cpu, Filter, Download, CheckCircle, Search, Loader2 } from 'lucide-react';
+import { getApiUrl } from '@/lib/config';
 
 export default function AlertsDashboardPage() {
 
@@ -10,15 +11,15 @@ export default function AlertsDashboardPage() {
     const [alerts, setAlerts] = useState<any[]>([]);
     const [trendData, setTrendData] = useState<any[]>([]);
     const [kpis, setKpis] = useState({
-        system: 9, geofence: 7, signal: 4, idle: 18,
-        trends: { system: '↑ 12%', geofence: '↓ 4%', signal: 'Stable', idle: '↓ 8%' }
+        system: 0, geofence: 0, signal: 0, idle: 0,
+        trends: { system: '--', geofence: '--', signal: '--', idle: '--' }
     });
     
     const [filterQuery, setFilterQuery] = useState('');
     const [actionStates, setActionStates] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
 
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+    const API_BASE = getApiUrl();
 
     useEffect(() => {
         const fetchAlerts = async () => {

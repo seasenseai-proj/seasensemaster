@@ -5,8 +5,7 @@ import * as maptilersdk from '@maptiler/sdk';
 import "@maptiler/sdk/dist/maptiler-sdk.css";
 import { Play, Pause, Download, Loader2, FastForward, Navigation, Map as MapIcon } from 'lucide-react';
 import { format } from 'date-fns';
-
-const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_API_KEY || '1ewpYZtt28SC1GBtFVuV';
+import { getApiUrl, getMapStyle, getMapTilerKey } from '../../lib/config';
 
 interface LocationPoint {
     latitude: number;
@@ -42,13 +41,16 @@ export default function TripPlaybackMap({ tripId }: Props) {
 
     useEffect(() => {
         if (!mapContainer.current || map.current) return;
-        maptilersdk.config.apiKey = MAPTILER_KEY;
+        const key = getMapTilerKey();
+        if (key) {
+            maptilersdk.config.apiKey = key;
+        }
 
         map.current = new maptilersdk.Map({
             container: mapContainer.current,
-            style: `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`,
-            center: [67.0011, 24.8607],
-            zoom: 11,
+            style: getMapStyle() as any,
+            center: [0, 0],
+            zoom: 2,
             preserveDrawingBuffer: true, // Critical for MediaRecorder Canvas export
         } as any);
 
@@ -79,7 +81,6 @@ export default function TripPlaybackMap({ tripId }: Props) {
                 paint: { 'line-color': '#e2e8f0', 'line-width': 4, 'line-opacity': 0.6 }
             });
             
-            // Create the custom 3D ship element
             const el = document.createElement('div');
             el.className = 'w-16 h-16 pointer-events-none z-50';
             el.innerHTML = `
@@ -87,9 +88,7 @@ export default function TripPlaybackMap({ tripId }: Props) {
                     <img src="/boat-marker.png" alt="Boat" class="w-full h-full object-contain drop-shadow-lg" />
                 </div>
             `;
-            markerRef.current = new maptilersdk.Marker({ element: el })
-                .setLngLat([67.0011, 24.8607])
-                .addTo(map.current);
+            markerRef.current = new maptilersdk.Marker({ element: el });
         });
 
         return () => {
@@ -116,7 +115,7 @@ export default function TripPlaybackMap({ tripId }: Props) {
         const loadTripData = async () => {
             setIsLoading(true);
             try {
-                const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+                const apiURL = getApiUrl();
                 const res = await fetch(`${apiURL}/trips/${tripId}`);
                 const data = await res.json();
                 
@@ -139,7 +138,9 @@ export default function TripPlaybackMap({ tripId }: Props) {
                         map.current.fitBounds(bounds, { padding: 80, animate: false });
 
                         // Set Marker to start
-                        markerRef.current?.setLngLat(coords[0]);
+                        if (map.current && markerRef.current) {
+                            markerRef.current.setLngLat(coords[0]).addTo(map.current);
+                        }
                     }
                 } else {
                     setPoints([]);

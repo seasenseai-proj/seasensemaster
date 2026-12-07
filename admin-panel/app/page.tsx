@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CalendarDays, TrendingUp, TrendingDown, Filter, Check, Box, Ship, Activity, Clock, WifiOff, Route, Zap, BarChart4, AlertTriangle, Map, Info } from 'lucide-react';
+import Link from 'next/link';
+import { CalendarDays, TrendingUp, TrendingDown, Filter, Check, Box, Ship, Activity, Clock, WifiOff, Route, Zap, BarChart4, AlertTriangle, Map, Info, ShieldAlert } from 'lucide-react';
 import { useVesselStore } from '../store/useVesselStore';
 import { useTrackingSocket } from '../hooks/useTrackingSocket';
+import { getIngestionUrl } from '../lib/config';
 import dynamic from 'next/dynamic';
 
 const DashboardMap = dynamic(() => import('../components/dashboard/DashboardMap'), {
@@ -28,26 +30,29 @@ export default function DashboardHome() {
     // Global Vessel State
     const vessels = useVesselStore((state) => state.vessels);
     const livePositions = useVesselStore((state) => state.livePositions);
-    const setVessels = useVesselStore((state) => state.setVessels);
     const activeEmergency = useVesselStore((state) => state.activeEmergency);
     const clearEmergency = useVesselStore((state) => state.clearEmergency);
+    const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
 
-    // Fetch Initial Vessels
+    // Fetch Pending Verification Count (verified hardware vessels come from useTrackingSocket)
     useEffect(() => {
-        const fetchVessels = async () => {
+        const fetchPendingCount = async () => {
             try {
-                const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
-                const res = await fetch(`${apiURL}/vessels`);
-                const data = await res.json();
-                if (Array.isArray(data)) {
-                    setVessels(data);
+                const ingestionUrl = getIngestionUrl();
+                if (!ingestionUrl) return;
+                const res = await fetch(`${ingestionUrl}/api/vessels?verified=false`, { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    setPendingVerificationCount(Array.isArray(data.vessels) ? data.vessels.length : 0);
                 }
-            } catch (err) {
-                console.error("Failed to fetch initial vessels:", err);
+            } catch {
+                // Ignore transient errors
             }
         };
-        fetchVessels();
-    }, [setVessels]);
+        fetchPendingCount();
+        const interval = setInterval(fetchPendingCount, 5000);
+        return () => clearInterval(interval);
+    }, []);
 
     // Derived Metrics
     const totalVesselsCount = Object.keys(vessels).length;
@@ -113,6 +118,15 @@ export default function DashboardHome() {
                                         Active Maritime Telemetry
                                     </p>
                                 </div>
+                                {pendingVerificationCount > 0 && (
+                                    <Link
+                                        href="/fleet"
+                                        className="ml-2 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-bold flex items-center gap-1.5 transition-colors"
+                                    >
+                                        <ShieldAlert size={13} />
+                                        {pendingVerificationCount} Pending Verification
+                                    </Link>
+                                )}
                             </div>
                         </div>
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useUserStore } from '@/store/useUserStore';
 import { useAuthStore } from '@/store/auth.store';
 import apiClient from '@/lib/api-client';
+import { getApiUrl } from '@/lib/config';
 import {
     User,
     Lock,
@@ -249,7 +250,7 @@ export default function SettingsPage() {
         setIsSavingPassword(true);
         setPasswordStatus(null);
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             const res = await fetch(`${apiURL}/users/change-password-direct`, { 
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },

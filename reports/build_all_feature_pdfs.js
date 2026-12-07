@@ -123,7 +123,7 @@ Invoke-RestMethod -Uri "http://localhost:3005/alerts/mark-all-read" -Method Post
         badge: 'Executive Analytics & Compliance',
         moduleCode: 'MOD-07-ANALYTICS',
         description: 'Verifies fleet-wide operational health summaries, distance traveled via spherical Haversine calculations, moving vs idle time utilization ratios, Recharts SVG graphs, and PDF voyage report generation.',
-        architecture: 'The VesselAnalyticsService aggregates chronological LocationPoint arrays, partitioned across time windows to calculate average speed trends, fuel utilization ratios, and voyage compliance benchmarks.',
+        architecture: 'The VesselAnalyticsService aggregates chronological LocationPoint arrays, partitioned across time windows to calculate average speed trends, vessel utilization ratios, and voyage compliance benchmarks.',
         evalCommands: `# 1. Fetch fleet-wide operational analytics overview
 Invoke-RestMethod -Uri "http://localhost:3005/vessels/analytics/fleet-overview" | ConvertTo-Json -Depth 3
 

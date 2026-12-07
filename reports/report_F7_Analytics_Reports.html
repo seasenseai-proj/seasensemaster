@@ -139,7 +139,7 @@
             <p>Verifies fleet-wide operational health summaries, distance traveled via spherical Haversine calculations, moving vs idle time utilization ratios, Recharts SVG graphs, and PDF voyage report generation.</p>
 
             <h2><span class="section-num">2.</span> Technical Architecture & Data Processing Flow</h2>
-            <p>The VesselAnalyticsService aggregates chronological LocationPoint arrays, partitioned across time windows to calculate average speed trends, fuel utilization ratios, and voyage compliance benchmarks.</p>
+            <p>The VesselAnalyticsService aggregates chronological LocationPoint arrays, partitioned across time windows to calculate average speed trends, vessel utilization ratios, and voyage compliance benchmarks.</p>
 
             <div class="callout">
                 <strong>Dual-Layer Test Verification:</strong> This feature is tested across both the <strong>Backend API Microservice</strong> (PostgreSQL PostGIS ORM, Redis Pub/Sub, business logic) and the <strong>Frontend UI Client</strong> (Next.js 16, React 19, MapTiler vector SDK, Zustand store).

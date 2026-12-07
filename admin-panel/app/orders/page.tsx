@@ -3,9 +3,8 @@
 import React, { useState } from 'react';
 import { Filter, Search, ChevronDown, Check, Box } from 'lucide-react';
 
-const MOCK_ORDERS: any[] = [];
-
 export default function OrdersPage() {
+    const [orders] = useState<any[]>([]);
     const [selected, setSelected] = useState<string[]>([]);
     const [filter, setFilter] = useState('All');
 
@@ -15,7 +14,7 @@ export default function OrdersPage() {
         );
     };
 
-    const filteredOrders = filter === 'All' ? MOCK_ORDERS : MOCK_ORDERS.filter(o => o.status === filter);
+    const filteredOrders = filter === 'All' ? orders : orders.filter(o => o.status === filter);
 
     return (
         <div className="flex w-full h-full p-8 gap-8 bg-[#fafbfc]">

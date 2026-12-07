@@ -32,7 +32,6 @@ export interface VesselLiveUpdate {
   satellites?: number;
   status: 'ACTIVE' | 'SOS' | 'IDLE' | 'EMERGENCY';
   lastSeen: Date;
-  fuelLevel?: number;
   engineStatus?: string;
 }
 

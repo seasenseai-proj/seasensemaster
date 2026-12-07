@@ -17,7 +17,7 @@ The primary mission-control interface designed for immediate situational awarene
 
 ### 2. Fleet Master (`/fleet`)
 The central registry for all maritime assets.
-*   **Vessel Health Cards**: Displays real-time **Speed**, **Fuel Level**, **Heading**, and **Engine Status**.
+*   **Vessel Health Cards**: Displays real-time **Speed**, **Heading**, and **Engine Status**.
 *   **Visual States**: Uses a greyscale filter for **Offline** vessels to visually indicate communication loss.
 
 ### 3. Marine Intelligence (`/intelligence`)

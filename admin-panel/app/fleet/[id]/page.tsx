@@ -2,17 +2,24 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { useVesselStore } from '@/store/useVesselStore';
-import { ArrowLeft, Ship, MapPin, Gauge, Droplets, Activity, Thermometer, Battery, AlertTriangle, Clock, Route, CheckCircle } from 'lucide-react';
+import { getApiUrl, getIngestionUrl } from '@/lib/config';
+import { ArrowLeft, Ship, MapPin, Gauge, Activity, Thermometer, Battery, AlertTriangle, Clock, Route, CheckCircle, Navigation, Compass } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RTTooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, AreaChart, Area, CartesianGrid } from 'recharts';
+
+const VesselTrajectoryMap = dynamic(() => import('@/components/fleet/VesselTrajectoryMap'), {
+    ssr: false,
+    loading: () => <div className="w-full h-[360px] rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 font-medium">Loading Trajectory Map...</div>,
+});
 
 export default function VesselAnalyticsDashboard() {
     const params = useParams();
     const id = params.id as string;
     
     const { vessels, livePositions } = useVesselStore();
-    const vessel = vessels[id];
+    const storeVessel = vessels[id];
     const liveInfo = livePositions[id];
 
     // Analytics State Placeholder - Set to empty for now
@@ -20,6 +27,7 @@ export default function VesselAnalyticsDashboard() {
     const [trips, setTrips] = useState<any[]>([]);
     const [alerts, setAlerts] = useState<any[]>([]);
     const [timeline, setTimeline] = useState<any[]>([]);
+    const [trackingData, setTrackingData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -27,14 +35,15 @@ export default function VesselAnalyticsDashboard() {
             if (!id) return;
             setLoading(true);
             try {
-                const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
-                
-                // Fetch trips for this specific vessel
-                const tripsRes = await fetch(`${apiURL}/trips/history/${id}`);
-                const tripsData = await tripsRes.json();
-                setTrips(Array.isArray(tripsData) ? tripsData : []);
+                const apiURL = getApiUrl();
+                if (apiURL) {
+                    const tripsRes = await fetch(`${apiURL}/trips/history/${id}`).catch(() => null);
+                    if (tripsRes && tripsRes.ok) {
+                        const tripsData = await tripsRes.json();
+                        setTrips(Array.isArray(tripsData) ? tripsData : []);
+                    }
+                }
 
-                // Placeholder for analytics and timeline - these would come from dedicated endpoints
                 setAnalytics({
                     distanceOverTime: [],
                     durationOverTime: [],
@@ -55,8 +64,52 @@ export default function VesselAnalyticsDashboard() {
             }
         };
 
+        const fetchTrackingPrediction = async () => {
+            if (!id) return;
+            try {
+                const ingestionUrl = getIngestionUrl();
+                if (!ingestionUrl) return;
+                const res = await fetch(`${ingestionUrl}/api/vessels/${encodeURIComponent(id)}/tracking`, {
+                    cache: 'no-store',
+                });
+                if (res.ok) {
+                    setTrackingData(await res.json());
+                }
+            } catch {
+                // Non-blocking
+            }
+        };
+
         fetchVesselData();
+        fetchTrackingPrediction();
+        const interval = setInterval(fetchTrackingPrediction, 5000);
+        return () => clearInterval(interval);
     }, [id]);
+
+    const ingVessel = trackingData?.vessel;
+    const vessel = storeVessel || (ingVessel
+        ? {
+              id: ingVessel.vessel_id,
+              name: ingVessel.boat_name || ingVessel.vessel_id,
+              type: ingVessel.boat_type || 'Fishing Vessel',
+              status: trackingData?.latest_fix ? 'ACTIVE' : 'INACTIVE',
+              registrationNumber: ingVessel.registration_number,
+              ownerName: ingVessel.fisherman_name,
+              contactNumber: ingVessel.fisherman_mobile,
+              homePort: ingVessel.home_harbour,
+              operatingRegion: ingVessel.home_harbour,
+              deviceId: ingVessel.device_id,
+              simNumber: '--',
+              deviceStatus: ingVessel.device_status === 'LINKED' ? 'ACTIVE' : 'INACTIVE',
+          }
+        : null);
+
+    const latestFix = trackingData?.latest_fix || null;
+    const prediction = trackingData?.prediction || null;
+    const trail = Array.isArray(trackingData?.trail) ? trackingData.trail : [];
+    const shownLat = latestFix?.latitude ?? liveInfo?.latitude ?? liveInfo?.location?.lat ?? null;
+    const shownLng = latestFix?.longitude ?? liveInfo?.longitude ?? liveInfo?.location?.lng ?? null;
+    const shownSpeed = latestFix?.speed_knots ?? liveInfo?.speed ?? null;
 
     if (!vessel) {
         return (
@@ -103,7 +156,9 @@ export default function VesselAnalyticsDashboard() {
                     <div className="w-px h-8 bg-slate-200"></div>
                     <div className="flex flex-col items-end">
                         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Location</span>
-                        <span className="text-[12px] md:text-[14px] font-bold text-slate-800 text-right">{liveInfo && liveInfo.coordinates && liveInfo.coordinates.length >= 2 ? `${liveInfo.coordinates[1].toFixed(4)}, ${liveInfo.coordinates[0].toFixed(4)}` : '--'}</span>
+                        <span className="text-[12px] md:text-[14px] font-bold text-slate-800 text-right">
+                            {shownLat != null && shownLng != null ? `${Number(shownLat).toFixed(4)}, ${Number(shownLng).toFixed(4)}` : '--'}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -111,38 +166,118 @@ export default function VesselAnalyticsDashboard() {
             <div className="p-4 md:p-8 max-w-[1600px] mx-auto flex flex-col gap-4 md:gap-8">
                 
                 {/* Core Live Telemetry row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6">
                     <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-5 relative overflow-hidden group">
                         <div className="absolute right-0 top-0 w-32 h-32 bg-blue-50 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-100 transition-opacity"></div>
                         <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 z-10"><Gauge size={24} /></div>
                         <div className="z-10 min-w-0">
                             <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest mb-1">Instant Speed</p>
-                            <p className="text-[24px] md:text-[28px] font-black text-slate-900 tracking-tight">{liveInfo ? `${liveInfo.speed.toFixed(1)}` : '--'}<span className="text-[14px] font-bold text-slate-400 ml-1">kts</span></p>
-                        </div>
-                    </div>
-                    <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-5 relative overflow-hidden group">
-                        <div className="absolute right-0 top-0 w-32 h-32 bg-cyan-50 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-100 transition-opacity"></div>
-                        <div className="w-14 h-14 rounded-2xl bg-cyan-50 text-cyan-600 flex items-center justify-center shrink-0 z-10"><Droplets size={24} /></div>
-                        <div className="z-10 min-w-0">
-                            <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest mb-1">Fuel Level</p>
-                            <p className="text-[24px] md:text-[28px] font-black text-slate-900 tracking-tight">{liveInfo ? `${liveInfo.fuelLevel}` : '--'}<span className="text-[14px] font-bold text-slate-400 ml-1">%</span></p>
+                            <p className="text-[24px] md:text-[28px] font-black text-slate-900 tracking-tight">{shownSpeed != null ? `${Number(shownSpeed).toFixed(1)}` : '--'}<span className="text-[14px] font-bold text-slate-400 ml-1">kts</span></p>
                         </div>
                     </div>
                     <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-5 relative overflow-hidden group">
                         <div className="absolute right-0 top-0 w-32 h-32 bg-rose-50 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-100 transition-opacity"></div>
                         <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 z-10"><Thermometer size={24} /></div>
                         <div className="z-10 min-w-0">
-                            <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest mb-1">Engine Temp</p>
-                            <p className="text-[24px] md:text-[28px] font-black text-slate-900 tracking-tight">{liveInfo ? `85` : '--'}<span className="text-[14px] font-bold text-slate-400 ml-1">°C</span></p>
+                            <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest mb-1">Heading</p>
+                            <p className="text-[24px] md:text-[28px] font-black text-slate-900 tracking-tight">{latestFix?.heading_deg ?? liveInfo?.heading ?? '--'}<span className="text-[14px] font-bold text-slate-400 ml-1">°</span></p>
                         </div>
                     </div>
                     <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-5 relative overflow-hidden group">
                         <div className="absolute right-0 top-0 w-32 h-32 bg-amber-50 rounded-full blur-3xl -mr-10 -mt-10 opacity-50 group-hover:opacity-100 transition-opacity"></div>
                         <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 z-10"><Battery size={24} /></div>
                         <div className="z-10 min-w-0">
-                            <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest mb-1">Battery</p>
-                            <p className="text-[24px] md:text-[28px] font-black text-slate-900 tracking-tight">{liveInfo ? `98` : '--'}<span className="text-[14px] font-bold text-slate-400 ml-1">%</span></p>
+                            <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest mb-1">Satellites</p>
+                            <p className="text-[24px] md:text-[28px] font-black text-slate-900 tracking-tight">{latestFix?.satellites ?? '--'}</p>
                         </div>
+                    </div>
+                </div>
+
+                {/* LSTM Vessel Trajectory Prediction (Boat Detail View Only) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-8">
+                    <div className="lg:col-span-8 bg-white border border-slate-200 rounded-3xl p-4 md:p-6 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div className="flex items-center gap-2">
+                                <Compass size={18} className="text-amber-500" />
+                                <h3 className="font-bold text-slate-900">LSTM Trajectory Prediction (Next 30 Minutes)</h3>
+                            </div>
+                            <div className="flex items-center gap-3 text-[11px] font-bold">
+                                <span className="flex items-center gap-1.5 text-sky-600">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Past Trail
+                                </span>
+                                <span className="flex items-center gap-1.5 text-amber-600">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> LSTM Forecast
+                                </span>
+                            </div>
+                        </div>
+                        <VesselTrajectoryMap
+                            vesselName={vessel.name}
+                            latestFix={latestFix}
+                            trail={trail}
+                            predictedPoints={prediction?.points || []}
+                            boundaryRisk={Boolean(prediction?.boundary_risk)}
+                        />
+                    </div>
+
+                    <div className="lg:col-span-4 bg-white border border-slate-200 rounded-3xl p-5 shadow-sm flex flex-col justify-between gap-4">
+                        <div>
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                                    <Navigation size={16} className="text-amber-500" /> Course Forecast
+                                </h3>
+                                <span
+                                    className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                                        prediction?.boundary_risk
+                                            ? 'bg-rose-100 text-rose-700'
+                                            : prediction?.status === 'ACTIVE'
+                                            ? 'bg-emerald-100 text-emerald-700'
+                                            : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                >
+                                    {prediction?.boundary_risk
+                                        ? `IMBL Risk (~${prediction.estimated_crossing_minutes}m)`
+                                        : prediction?.status || 'Waiting'}
+                                </span>
+                            </div>
+
+                            {prediction?.status === 'ACTIVE' && prediction.points?.length > 0 ? (
+                                <div className="space-y-2">
+                                    <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                        <div>
+                                            <span className="text-slate-400 font-bold block text-[10px]">PRED HEADING</span>
+                                            <span className="font-black text-slate-900">{prediction.predicted_heading_deg}°</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-slate-400 font-bold block text-[10px]">SPEED</span>
+                                            <span className="font-black text-slate-900">{prediction.predicted_speed_knots} kts</span>
+                                        </div>
+                                    </div>
+                                    <div className="max-h-[210px] overflow-y-auto divide-y divide-slate-100 text-xs">
+                                        {prediction.points.map((pt: any) => (
+                                            <div key={pt.eta_minutes} className="py-1.5 flex items-center justify-between font-mono">
+                                                <span className="font-black text-amber-600">+{pt.eta_minutes}m</span>
+                                                <span className="text-slate-700">
+                                                    {pt.latitude.toFixed(4)}°N, {pt.longitude.toFixed(4)}°E
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-xs text-slate-500 leading-relaxed">
+                                    {prediction?.status === 'STATIONARY'
+                                        ? 'Vessel is currently stationary (< 0.5 kts). Forward trajectory will appear once underway.'
+                                        : 'Needs at least 2 verified & linked live GPS fixes to forecast the next 30 minutes.'}
+                                </p>
+                            )}
+                        </div>
+
+                        {prediction?.ade_meters != null && (
+                            <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between font-semibold">
+                                <span>Model: PyTorch LSTM</span>
+                                <span>ADE {Math.round(prediction.ade_meters)}m · FDE {Math.round(prediction.fde_meters)}m</span>
+                            </div>
+                        )}
                     </div>
                 </div>
 

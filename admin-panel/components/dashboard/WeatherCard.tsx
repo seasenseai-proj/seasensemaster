@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Cloud, Sun, Wind, Droplets, Thermometer, CloudRain } from 'lucide-react';
+import { Cloud, Sun, Wind, Droplets, CloudRain } from 'lucide-react';
+import { useVesselStore } from '../../store/useVesselStore';
 
 
 interface WeatherData {
@@ -15,15 +16,33 @@ interface WeatherData {
 export default function WeatherCard() {
     const [weather, setWeather] = useState<WeatherData | null>(null);
     const [metricIndex, setMetricIndex] = useState(0);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const livePositions = useVesselStore((state) => state.livePositions);
+    const [browserCoords, setBrowserCoords] = useState<{ lat: number; lon: number } | null>(null);
 
     useEffect(() => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(
+            (pos) => setBrowserCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+            () => {}
+        );
+    }, []);
+
+    const firstLive = Object.values(livePositions).find(
+        (p: any) => (p.location?.lat ?? p.latitude) != null && (p.location?.lng ?? p.longitude) != null
+    ) as any;
+    const targetLat: number | null = firstLive ? (firstLive.location?.lat ?? firstLive.latitude) : (browserCoords?.lat ?? null);
+    const targetLon: number | null = firstLive ? (firstLive.location?.lng ?? firstLive.longitude) : (browserCoords?.lon ?? null);
+
+    useEffect(() => {
+        if (targetLat === null || targetLon === null) {
+            setLoading(false);
+            return;
+        }
+        setLoading(true);
         const fetchWeather = async () => {
             try {
-                // Direct call to Open-Meteo as requested
-                const lat = 24.86;
-                const lon = 67.01;
-                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&wind_speed_unit=kmh&temperature_unit=celsius`;
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${targetLat}&longitude=${targetLon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&wind_speed_unit=kmh&temperature_unit=celsius`;
                 
                 const res = await fetch(url);
                 const data = await res.json();
@@ -65,7 +84,7 @@ export default function WeatherCard() {
         const refreshInterval = setInterval(fetchWeather, 600000); // Refresh every 10 mins
         
         return () => clearInterval(refreshInterval);
-    }, []);
+    }, [targetLat, targetLon]);
 
     useEffect(() => {
         if (!weather) return;

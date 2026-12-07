@@ -9,6 +9,7 @@ interface VesselState {
     activeEmergency: SosTriggerPayload | null;
 
     setVessels: (vessels: Vessel[]) => void;
+    upsertVessels: (vessels: Vessel[]) => void;
     updateLivePosition: (update: VesselLiveUpdate) => void;
     selectVessel: (id: string | null) => void;
     setEmergency: (emergency: SosTriggerPayload | null) => void;
@@ -25,6 +26,16 @@ export const useVesselStore = create<VesselState>((set) => ({
     setVessels: (vessels) => {
         const vesselMap = vessels.reduce((acc, v) => ({ ...acc, [v.id]: v }), {});
         set({ vessels: vesselMap });
+    },
+
+    upsertVessels: (vessels) => {
+        set((state) => {
+            const next = { ...state.vessels };
+            for (const v of vessels) {
+                next[v.id] = v;
+            }
+            return { vessels: next };
+        });
     },
 
     updateLivePosition: (update) => {

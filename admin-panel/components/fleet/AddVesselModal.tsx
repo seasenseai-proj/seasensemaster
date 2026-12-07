@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, Ship, MapPin, Radio, Loader2, Info } from 'lucide-react';
+import { getApiUrl } from '../../lib/config';
 
 interface AddVesselModalProps {
     isOpen: boolean;
@@ -38,7 +39,7 @@ export default function AddVesselModal({ isOpen, onClose, onSuccess }: AddVessel
         setError('');
 
         try {
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiUrl = getApiUrl();
             const response = await fetch(`${apiUrl}/vessels`, {
                 method: 'POST',
                 headers: {

@@ -18,6 +18,8 @@ import {
     Compass,
     Ship
 } from 'lucide-react';
+import { getIngestionUrl } from '../../lib/config';
+import { useAuthStore } from '../../store/auth.store';
 
 interface SosAlert {
     id: string;
@@ -50,6 +52,7 @@ interface MutualAidVessel {
 }
 
 export default function EmergencySosCommandCenter() {
+    const user = useAuthStore((state) => state.user);
     const [alerts, setAlerts] = useState<SosAlert[]>([]);
     const [activeAlert, setActiveAlert] = useState<SosAlert | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -68,7 +71,9 @@ export default function EmergencySosCommandCenter() {
     // Fetch active SOS alerts
     const checkSosStatus = useCallback(async () => {
         try {
-            const res = await fetch('http://localhost:3000/api/gps/sos', { cache: 'no-store' });
+            const ingestionBase = getIngestionUrl();
+            if (!ingestionBase) return;
+            const res = await fetch(`${ingestionBase}/api/gps/sos`, { cache: 'no-store' });
             if (!res.ok) return;
             const data = await res.json();
             
@@ -189,7 +194,9 @@ export default function EmergencySosCommandCenter() {
     const fetchMutualAid = async (lat: number, lon: number) => {
         setIsLoadingAid(true);
         try {
-            const res = await fetch(`http://localhost:3000/api/gps/mutual-aid?lat=${lat}&lon=${lon}`);
+            const ingestionBase = getIngestionUrl();
+            if (!ingestionBase) return;
+            const res = await fetch(`${ingestionBase}/api/gps/mutual-aid?lat=${lat}&lon=${lon}`);
             const data = await res.json();
             if (data.vessels) {
                 setMutualAidList(data.vessels);
@@ -214,13 +221,16 @@ export default function EmergencySosCommandCenter() {
         if (!activeAlert) return;
         stopSiren();
         try {
-            await fetch('http://localhost:3000/api/gps/sos/acknowledge', {
+            const ingestionBase = getIngestionUrl();
+            if (!ingestionBase) return;
+            const responder = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : 'Duty Officer';
+            await fetch(`${ingestionBase}/api/gps/sos/acknowledge`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     alert_id: activeAlert.id,
                     vessel_id: activeAlert.vessel_id,
-                    responder_name: 'Chief Duty Officer (HQ)'
+                    responder_name: responder
                 })
             });
             await checkSosStatus();

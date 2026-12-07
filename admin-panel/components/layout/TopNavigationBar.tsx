@@ -7,6 +7,7 @@ import { Bell, Settings, LogOut, CheckCheck, Trash2, Menu } from 'lucide-react';
 import { useTrackingSocket } from '../../hooks/useTrackingSocket';
 import { useAuthStore } from '../../store/auth.store';
 import WeatherCard from '../dashboard/WeatherCard';
+import { getApiUrl } from '../../lib/config';
 
 interface Notification {
     id: string; // Changed to string for DB IDs
@@ -40,7 +41,7 @@ export const TopNavigationBar = ({ onMenuClick }: TopNavigationBarProps) => {
     // Fetch Alerts from API
     const fetchAlerts = async () => {
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             const res = await fetch(`${apiURL}/alerts`);
             const data = await res.json();
             
@@ -112,7 +113,7 @@ export const TopNavigationBar = ({ onMenuClick }: TopNavigationBarProps) => {
         
         // Sync with backend
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             await fetch(`${apiURL}/alerts/${id}/toggle`, { method: 'POST' });
         } catch (err) {
             console.error("Failed to sync read status:", err);
@@ -122,7 +123,7 @@ export const TopNavigationBar = ({ onMenuClick }: TopNavigationBarProps) => {
     const markAllAsRead = async () => {
         setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             await fetch(`${apiURL}/alerts/read-all`, { method: 'POST' });
         } catch (err) {
             console.error("Failed to mark all as read:", err);

@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Route, MapPin, Clock, Ship, Navigation, Activity, Download, Gauge, Zap } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RTTooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { reverseGeocode } from '@/lib/geocoding';
+import { getApiUrl } from '@/lib/config';
 
 export default function TripDetailsPage() {
     const params = useParams();
@@ -19,14 +20,13 @@ export default function TripDetailsPage() {
     React.useEffect(() => {
         const fetchTrip = async () => {
             try {
-                const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+                const apiURL = getApiUrl();
                 const res = await fetch(`${apiURL}/trips/${id}`);
                 const trip = await res.json();
                 
                 // Map API data to UI structure
                 const distanceVal = trip.distance || 0;
                 const avgSpeedVal = trip.avgSpeed || 0;
-                const fuelUsage = distanceVal / 3.0; // 3.0 nm per gallon for small boats
                 
                 const details = {
                     id: trip.id,
@@ -42,7 +42,6 @@ export default function TripDetailsPage() {
                             : 'Active',
                         avgSpeed: `${avgSpeedVal.toFixed(1)} kts`,
                         maxSpeed: `${Math.max(...(trip.points?.map((p: any) => p.speed) || [0])).toFixed(1)} kts`,
-                        fuelUsed: `${fuelUsage.toFixed(1)} gal`,
                         efficiency: avgSpeedVal > 15 ? 'A+' : avgSpeedVal > 8 ? 'B' : 'C'
                     },
                     startPoint: trip.startPoint,
@@ -200,13 +199,13 @@ export default function TripDetailsPage() {
                             <h2 className="text-lg font-bold text-slate-100 mb-6 flex items-center gap-2">Efficiency Rating</h2>
                             <div className="flex items-end gap-3 mb-8">
                                 <span className="text-5xl font-black text-white tracking-tighter">{tripDetails.metrics.efficiency}</span>
-                                <span className="text-emerald-400 font-bold mb-1 w-16 leading-tight">Optimal Burn</span>
+                                <span className="text-emerald-400 font-bold mb-1 w-24 leading-tight">Voyage Rating</span>
                             </div>
                         </div>
                         <div className="flex flex-col gap-4 relative z-10 border-t border-slate-800 pt-6">
                             <div className="flex justify-between items-center">
-                                <span className="text-[14px] font-medium text-slate-400">Total Fuel Consumed</span>
-                                <span className="text-[16px] font-bold text-white">{tripDetails.metrics.fuelUsed}</span>
+                                <span className="text-[14px] font-medium text-slate-400">Distance Covered</span>
+                                <span className="text-[16px] font-bold text-white">{tripDetails.metrics.distance}</span>
                             </div>
                             <div className="flex justify-between items-center">
                                 <span className="text-[14px] font-medium text-slate-400">Idle Time penalty</span>

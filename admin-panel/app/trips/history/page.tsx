@@ -5,6 +5,7 @@ import TripHistorySidebar from '@/components/trips/TripHistorySidebar';
 import TripPlaybackMap from '@/components/trips/TripPlaybackMap';
 import TripHistoryFilterBar from '@/components/trips/TripHistoryFilterBar';
 import { useSearchParams } from 'next/navigation';
+import { getApiUrl } from '@/lib/config';
 
 function PlaybackContent() {
     const searchParams = useSearchParams();
@@ -23,7 +24,7 @@ function PlaybackContent() {
     const fetchTrips = useCallback(async () => {
         setIsLoading(true);
         try {
-            const apiURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3005';
+            const apiURL = getApiUrl();
             
             const params = new URLSearchParams();
             if (startDate) params.append('startDate', startDate);
