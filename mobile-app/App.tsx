@@ -544,9 +544,6 @@ function SeaSenseApp() {
   }
 
   const tileUrl = getMapTileUrl(mapStyle);
-  const hasMapTilerKey = Boolean(
-    typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_MAPTILER_KEY?.trim()
-  );
 
   const trailCoords =
     tracking?.trail?.map((pt) => ({
@@ -620,15 +617,7 @@ function SeaSenseApp() {
                 <MapViewComp
                   ref={mapRef}
                   style={StyleSheet.absoluteFill}
-                  mapType={
-                    hasMapTilerKey
-                      ? Platform.OS === 'android'
-                        ? 'none'
-                        : 'standard'
-                      : mapStyle === 'ocean'
-                      ? 'hybrid'
-                      : 'standard'
-                  }
+                  mapType={Platform.OS === 'android' ? 'none' : 'standard'}
                   initialRegion={mapInitialRegion}
                   onRegionChangeComplete={(reg: any) => {
                     if (reg && typeof reg.latitudeDelta === 'number') {
@@ -636,7 +625,7 @@ function SeaSenseApp() {
                     }
                   }}
                 >
-                  {hasMapTilerKey && UrlTileComp ? (
+                  {UrlTileComp ? (
                     <UrlTileComp
                       urlTemplate={tileUrl}
                       maximumZ={19}

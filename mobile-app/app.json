@@ -28,7 +28,13 @@
     "plugins": [
       "expo-asset",
       "expo-font",
-      "expo-location"
+      "expo-location",
+      [
+        "react-native-maps",
+        {
+          "androidGoogleMapsApiKey": "AIzaSyBOUxToYwJxm10DK6OvRMDxMI81wwECSOM"
+        }
+      ]
     ],
     "extra": {
       "eas": {
