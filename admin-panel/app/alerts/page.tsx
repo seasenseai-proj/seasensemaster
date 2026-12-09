@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RTTooltip, ResponsiveContainer, Legend } from 'recharts';
 import { AlertTriangle, MapPin, Activity, Clock, ShieldAlert, Cpu, Filter, Download, CheckCircle, Search, Loader2 } from 'lucide-react';
-import { getApiUrl } from '@/lib/config';
+import { getApiUrl, getIngestionUrl } from '@/lib/config';
 
 export default function AlertsDashboardPage() {
 
@@ -24,14 +24,54 @@ export default function AlertsDashboardPage() {
     useEffect(() => {
         const fetchAlerts = async () => {
             try {
-                const res = await fetch(`${API_BASE}/alerts`);
-                if (res.ok) setAlerts(await res.json());
+                const ingestionUrl = getIngestionUrl();
+                const [apiAlertsRes, kpiRes, trendsRes, sosRes] = await Promise.allSettled([
+                    API_BASE ? fetch(`${API_BASE}/alerts`) : Promise.reject('no-api'),
+                    API_BASE ? fetch(`${API_BASE}/alerts/kpis`) : Promise.reject('no-api'),
+                    API_BASE ? fetch(`${API_BASE}/alerts/trends`) : Promise.reject('no-api'),
+                    ingestionUrl ? fetch(`${ingestionUrl}/api/gps/sos`, { cache: 'no-store' }) : Promise.reject('no-ing'),
+                ]);
 
-                const kpiRes = await fetch(`${API_BASE}/alerts/kpis`);
-                if (kpiRes.ok) setKpis(await kpiRes.json());
+                let combinedAlerts: any[] = [];
+                if (apiAlertsRes.status === 'fulfilled' && apiAlertsRes.value.ok) {
+                    const apiData = await apiAlertsRes.value.json();
+                    if (Array.isArray(apiData)) combinedAlerts = apiData;
+                }
 
-                const trendsRes = await fetch(`${API_BASE}/alerts/trends`);
-                if (trendsRes.ok) setTrendData(await trendsRes.json());
+                let sosAlerts: any[] = [];
+                if (sosRes.status === 'fulfilled' && sosRes.value.ok) {
+                    const sosData = await sosRes.value.json();
+                    const rawList = Array.isArray(sosData?.alerts) ? sosData.alerts : [];
+                    sosAlerts = rawList.map((a: any) => ({
+                        id: a.id,
+                        dbId: a.id,
+                        vessel: a.vessel_name || a.vessel_id || a.device_id || 'Unknown Vessel',
+                        type: 'System',
+                        severity: 'Critical',
+                        message: `SOS ${a.sos_type || 'ALERT'} (${Number(a.latitude || 0).toFixed(4)}°N, ${Number(a.longitude || 0).toFixed(4)}°E)`,
+                        timestamp: a.triggered_at || new Date().toISOString(),
+                        isRead: Boolean(a.acknowledged),
+                    }));
+                }
+
+                const merged = [...sosAlerts, ...combinedAlerts].sort(
+                    (a, b) => Date.parse(b.timestamp || '') - Date.parse(a.timestamp || '')
+                );
+                setAlerts(merged);
+
+                if (kpiRes.status === 'fulfilled' && kpiRes.value.ok) {
+                    const kpiData = await kpiRes.value.json();
+                    setKpis({
+                        ...kpiData,
+                        system: (kpiData?.system || 0) + sosAlerts.length,
+                    });
+                } else if (sosAlerts.length > 0) {
+                    setKpis((prev) => ({ ...prev, system: sosAlerts.length }));
+                }
+
+                if (trendsRes.status === 'fulfilled' && trendsRes.value.ok) {
+                    setTrendData(await trendsRes.value.json());
+                }
             } catch (err) {
                 console.error("Failed to load live alerts:", err);
             } finally {
