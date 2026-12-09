@@ -6,6 +6,7 @@ import "@maptiler/sdk/dist/maptiler-sdk.css";
 import { Play, Pause, Download, Loader2, FastForward, Navigation, Map as MapIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { getApiUrl, getMapStyle, getMapTilerKey } from '../../lib/config';
+import { getIngestionTripById } from '../../lib/ingestion-trips';
 
 interface LocationPoint {
     latitude: number;
@@ -115,9 +116,14 @@ export default function TripPlaybackMap({ tripId }: Props) {
         const loadTripData = async () => {
             setIsLoading(true);
             try {
-                const apiURL = getApiUrl();
-                const res = await fetch(`${apiURL}/trips/${tripId}`);
-                const data = await res.json();
+                let data: any = null;
+                if (tripId.startsWith('ING-')) {
+                    data = await getIngestionTripById(tripId);
+                } else {
+                    const apiURL = getApiUrl();
+                    const res = await fetch(`${apiURL}/trips/${tripId}`);
+                    data = await res.json();
+                }
                 
                 if (data.points && data.points.length > 0) {
                     setPoints(data.points);

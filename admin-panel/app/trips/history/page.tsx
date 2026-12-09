@@ -6,6 +6,7 @@ import TripPlaybackMap from '@/components/trips/TripPlaybackMap';
 import TripHistoryFilterBar from '@/components/trips/TripHistoryFilterBar';
 import { useSearchParams } from 'next/navigation';
 import { getApiUrl } from '@/lib/config';
+import { fetchIngestionTrips } from '@/lib/ingestion-trips';
 
 function PlaybackContent() {
     const searchParams = useSearchParams();
@@ -33,11 +34,23 @@ function PlaybackContent() {
             if (selectedYear) params.append('year', selectedYear);
 
             const queryString = params.toString();
-            const res = await fetch(`${apiURL}/trips${queryString ? `?${queryString}` : ''}`);
-            const data = await res.json();
-            
-            const validTrips = data.filter((t: any) => t.startPoint !== null);
-            setTrips(validTrips);
+            const [apiTripsResult, ingestionTripsResult] = await Promise.allSettled([
+                apiURL
+                    ? fetch(`${apiURL}/trips${queryString ? `?${queryString}` : ''}`).then(async (r) => {
+                          if (!r.ok) return [];
+                          const d = await r.json();
+                          return Array.isArray(d) ? d.filter((t: any) => t.startPoint !== null) : [];
+                      })
+                    : Promise.resolve([]),
+                fetchIngestionTrips({ startDate, endDate, month: selectedMonth, year: selectedYear }),
+            ]);
+
+            const apiTrips = apiTripsResult.status === 'fulfilled' ? apiTripsResult.value : [];
+            const ingestionTrips = ingestionTripsResult.status === 'fulfilled' ? ingestionTripsResult.value : [];
+            const validTrips = [...ingestionTrips, ...apiTrips].sort(
+                (a: any, b: any) => Date.parse(b.startTime) - Date.parse(a.startTime)
+            );
+            setTrips(validTrips as any);
 
             // Auto-select first trip if none selected or if selected one disappeared from list
             if (validTrips.length > 0) {

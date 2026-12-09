@@ -61,13 +61,91 @@ export default function MarineIntelligencePage() {
     const [data, setData] = useState<any>(null);
 
     useEffect(() => {
+        const fetchDirectOpenMeteo = async () => {
+            const seaLat = 24.75;
+            const seaLon = 66.95;
+            const cityLat = 24.86;
+            const cityLon = 67.01;
+            const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${seaLat}&longitude=${seaLon}&daily=wave_height_max,swell_wave_height_max,wind_wave_height_max&hourly=wave_height&models=best_match&current=wave_height,wave_direction,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction,sea_level_height_msl,wave_period,wind_wave_direction,swell_wave_height&wind_speed_unit=kn&temperature_unit=celsius&minutely_15=ocean_current_velocity,ocean_current_direction,sea_level_height_msl&past_minutely_15=24&forecast_minutely_15=24&forecast_hours=6&cell_selection=nearest`;
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${cityLat}&longitude=${cityLon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&temperature_unit=celsius`;
+
+            const [mRes, wRes] = await Promise.all([fetch(marineUrl), fetch(weatherUrl)]);
+            if (!mRes.ok || !wRes.ok) throw new Error('Open-Meteo unavailable');
+            const mData = (await mRes.json()) || {};
+            const wData = (await wRes.json()) || {};
+            const mCurrent = mData.current || {};
+            const wCurrent = wData.current || {};
+            const minutely = mData.minutely_15 || {};
+
+            const waveHeight = mCurrent.wave_height ?? mCurrent.wind_wave_height ?? 0;
+            const currentSpeed = mCurrent.ocean_current_velocity ?? 0;
+            let riskLevel = 'Safe';
+            if (waveHeight > 2.0 || currentSpeed > 1.5) riskLevel = 'Dangerous';
+            else if (waveHeight > 1.0 || currentSpeed > 0.8) riskLevel = 'Moderate';
+
+            let tideTrend = 'Stable';
+            const seaLevels = minutely.sea_level_height_msl;
+            if (Array.isArray(seaLevels) && seaLevels.length > 24) {
+                const currentLevel = seaLevels[24] ?? 0;
+                const futureLevel = seaLevels[40] ?? seaLevels[seaLevels.length - 1] ?? 0;
+                if (futureLevel > currentLevel + 0.1) tideTrend = 'Rising';
+                else if (futureLevel < currentLevel - 0.1) tideTrend = 'Falling';
+            }
+
+            const score = Math.max(0, Math.min(100, Math.round(100 - waveHeight * 25 - currentSpeed * 15)));
+            let safeHours = 0;
+            if (Array.isArray(mData.hourly?.wave_height)) {
+                for (const hWave of mData.hourly.wave_height) {
+                    if (hWave !== null && hWave !== undefined && hWave < 1.5) safeHours++;
+                    else if (hWave >= 1.5) break;
+                }
+            }
+
+            return {
+                live: {
+                    waveHeight,
+                    waveDirection: mCurrent.wave_direction ?? 0,
+                    windWaveHeight: mCurrent.wind_wave_height ?? 0,
+                    seaSurfaceTemp: mCurrent.sea_surface_temperature ?? 0,
+                    currentSpeed,
+                    currentDirection: mCurrent.ocean_current_direction ?? 0,
+                    tideLevel: mCurrent.sea_level_height_msl ?? 0,
+                    tideTrend,
+                    riskLevel,
+                    airTemp: wCurrent.temperature_2m ?? 0,
+                    humidity: wCurrent.relative_humidity_2m ?? 0,
+                    windSpeed: wCurrent.wind_speed_10m ?? 0,
+                    windDirection: wCurrent.wind_direction_10m ?? 0,
+                    conditionCode: wCurrent.weather_code ?? 0,
+                },
+                intelligence: { seaConditionScore: score, safeSailingWindowHours: safeHours },
+                forecast: {
+                    hourly: mData.hourly || {},
+                    daily: mData.daily || {},
+                    minutely: minutely,
+                },
+            };
+        };
+
         const fetchIntelligence = async () => {
             try {
                 const apiURL = getApiUrl();
-                const res = await fetch(`${apiURL}/weather/analytics`);
-                if (!res.ok) throw new Error("Failed to fetch weather data");
-                const result = await res.json();
-                setData(result);
+                if (apiURL) {
+                    try {
+                        const res = await fetch(`${apiURL}/weather/analytics`);
+                        if (res.ok) {
+                            const result = await res.json();
+                            if (result?.live) {
+                                setData(result);
+                                return;
+                            }
+                        }
+                    } catch {
+                        // Fall through to direct Open-Meteo fetch
+                    }
+                }
+                const directResult = await fetchDirectOpenMeteo();
+                setData(directResult);
             } catch (error) {
                 console.error("Failed to fetch marine intelligence:", error);
             } finally {
