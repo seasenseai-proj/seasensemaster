@@ -7,6 +7,7 @@ import { ArrowLeft, Route, MapPin, Clock, Ship, Navigation, Activity, Download, 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RTTooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { reverseGeocode } from '@/lib/geocoding';
 import { getApiUrl } from '@/lib/config';
+import { getIngestionTripById } from '@/lib/ingestion-trips';
 
 export default function TripDetailsPage() {
     const params = useParams();
@@ -20,9 +21,15 @@ export default function TripDetailsPage() {
     React.useEffect(() => {
         const fetchTrip = async () => {
             try {
-                const apiURL = getApiUrl();
-                const res = await fetch(`${apiURL}/trips/${id}`);
-                const trip = await res.json();
+                let trip: any = null;
+                if (id.startsWith('ING-')) {
+                    trip = await getIngestionTripById(id);
+                } else {
+                    const apiURL = getApiUrl();
+                    const res = await fetch(`${apiURL}/trips/${id}`);
+                    trip = await res.json();
+                }
+                if (!trip) return;
                 
                 // Map API data to UI structure
                 const distanceVal = trip.distance || 0;

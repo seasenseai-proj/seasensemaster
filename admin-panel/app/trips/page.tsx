@@ -6,6 +6,7 @@ import { Route, Search, Filter, Download, ArrowRight, MapPin, Clock, Ship } from
 import { reverseGeocode, calculateDistance, formatDuration } from '@/lib/geocoding';
 import TripHistoryFilterBar from '@/components/trips/TripHistoryFilterBar';
 import { getApiUrl } from '@/lib/config';
+import { fetchIngestionTrips } from '@/lib/ingestion-trips';
 
 const TripRow = ({ trip, sequenceId, onClick }: { trip: any, sequenceId: string, onClick: () => void }) => {
     const [startLocation, setStartLocation] = useState<string>('Loading...');
@@ -94,9 +95,23 @@ export default function TripHistoryPage() {
             if (selectedYear) params.append('year', selectedYear);
 
             const queryString = params.toString();
-            const response = await fetch(`${apiURL}/trips${queryString ? `?${queryString}` : ''}`);
-            const data = await response.json();
-            setTrips(Array.isArray(data) ? data : []);
+            const [apiRes, ingestionRes] = await Promise.allSettled([
+                apiURL
+                    ? fetch(`${apiURL}/trips${queryString ? `?${queryString}` : ''}`).then(async (r) => {
+                          if (!r.ok) return [];
+                          const d = await r.json();
+                          return Array.isArray(d) ? d : [];
+                      })
+                    : Promise.resolve([]),
+                fetchIngestionTrips({ startDate, endDate, month: selectedMonth, year: selectedYear }),
+            ]);
+
+            const apiTrips = apiRes.status === 'fulfilled' ? apiRes.value : [];
+            const ingestionTrips = ingestionRes.status === 'fulfilled' ? ingestionRes.value : [];
+            const merged = [...ingestionTrips, ...apiTrips].sort(
+                (a: any, b: any) => Date.parse(b.startTime) - Date.parse(a.startTime)
+            );
+            setTrips(merged);
         } catch (err) {
             console.error("Failed to fetch trips:", err);
             setTrips([]);
