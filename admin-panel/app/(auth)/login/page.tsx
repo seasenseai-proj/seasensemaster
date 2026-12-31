@@ -197,14 +197,22 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Top Brand Bar (Crisp White Pill for Wide Logo) */}
+        {/* Top Brand Bar */}
         <div className="relative z-10 flex items-center justify-between">
-          <div className="inline-flex items-center gap-3.5 bg-white px-4 py-2.5 rounded-2xl shadow-xl shadow-black/25">
+          <div className="inline-flex items-center gap-3.5 bg-white/95 px-4 py-2 rounded-2xl shadow-xl shadow-black/25">
             <img
-              src="/logo.png"
+              src="/wave-logo.png"
               alt="SeaSense AI"
-              className="h-8 w-auto object-contain"
+              className="h-10 w-10 object-contain"
             />
+            <div>
+              <span className="text-lg font-extrabold tracking-tight text-slate-900 block leading-none">
+                SeaSense AI
+              </span>
+              <span className="text-[10px] font-bold text-blue-600 tracking-wider uppercase mt-0.5 block">
+                Maritime Command
+              </span>
+            </div>
           </div>
 
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold backdrop-blur-md">
@@ -274,8 +282,12 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           {/* Mobile Brand Header */}
           <div className="flex lg:hidden items-center justify-center mb-7">
-            <div className="inline-flex items-center bg-white px-5 py-2.5 rounded-2xl shadow-xl">
-              <img src="/logo.png" alt="SeaSense AI" className="h-8 w-auto object-contain" />
+            <div className="inline-flex items-center gap-3 bg-white px-4 py-2.5 rounded-2xl shadow-xl">
+              <img src="/wave-logo.png" alt="SeaSense AI" className="h-9 w-9 object-contain" />
+              <div>
+                <h1 className="text-lg font-extrabold text-slate-900 leading-none">SeaSense AI</h1>
+                <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mt-0.5">Maritime Command</p>
+              </div>
             </div>
           </div>
 
