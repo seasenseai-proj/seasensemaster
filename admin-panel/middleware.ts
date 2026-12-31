@@ -23,6 +23,6 @@ export function middleware(request: NextRequest) {
 export const config = {
     // Protect all routes EXCEPT static files, api routes, and purely visual images
     matcher: [
-        '/((?!api|_next/static|_next/image|favicon.ico|screenshots|promo_video).*)',
+        '/((?!api|_next/static|_next/image|favicon.ico|screenshots|promo_video|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|json)$).*)',
     ],
 };
